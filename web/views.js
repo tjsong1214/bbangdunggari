@@ -1,5 +1,6 @@
 import { RANK, after, beerShift, dow, full, iso, md, most, parse, signed } from './calc.js';
 
+const APK = 'https://github.com/tjsong1214/bbangdunggari/releases/latest/download/bbangdunggari.apk';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ico = (d, w = 22, s = 2.2) => `<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const LEFT = 'M15 5l-7 7 7 7', RIGHT = 'M9 5l7 7-7 7', PLUS = 'M12 6v12M6 12h12', MINUS = 'M6 12h12';
@@ -28,6 +29,11 @@ export function makeViews(s) {
   const link = (a, b, act) => `<button class="row" data-do="${act}"><span>${a}</span><span class="soft">${b}${ico(RIGHT, 18)}</span></button>`;
   const HOME = { b: 148, d: 148, g: 174 }, POSX = [74, 187, 302];
 
+  // 앱 새 버전 안내와, 브라우저로 쓰는 안드로이드의 설치 안내
+  const upd = (act, h, p, b) => `<button class="upd" data-do="${act}"><span><span class="j">${h}</span><small role="status">${esc(p)}</small></span><b class="j">${b}</b></button>`;
+  const news = () => (s.android ? upd('install', '앱으로 쓰기', '설치하면 결투 알림을 받을 수 있어요', '설치') : s.inApp && s.latest > window.BbdApp.version() ? upd('update', '새 앱이 나왔어요', s.updating || '누르면 바로 업데이트할 수 있어요', '업데이트') : '');
+  const steps = () => `<ol class="steps"><li><b>1. 설치 파일 받기</b><span>받은 파일을 누르고, 처음이면 이 출처 허용을 켠 뒤 설치해 주세요. ‘알 수 없는 앱’이라는 안내는 스토어를 거치지 않아서 나와요</span></li></ol><a class="btn" style="margin-top:10px" href="${APK}">설치 파일 받기</a><ol class="steps" style="margin-top:22px"><li><b>2. 설치가 끝나면 앱에서 시작하기</b><span>이름과 비밀번호를 한 번만 넣으면 돼요</span></li></ol><p class="msg" role="alert">${esc(s.msg)}</p><button class="btn sky" data-do="move">앱에서 시작하기</button>`;
+  const install = () => page(`<header class="top">${back()}<div style="padding-bottom:20px">${ttl('앱으로 쓰기', '두 단계면 돼요')}</div></header>`, steps());
   // 홈
   const coming = () => s.st.duels.filter((d) => d.on >= s.st.today).sort((a, b) => (a.on < b.on ? -1 : 1))[0];
   const reply = (d, id) => (id === d.from ? '신청함' : d.replies[id] === true ? '좋아요' : d.replies[id] === false ? '어려워요' : '답을 기다려요');
@@ -38,7 +44,7 @@ export function makeViews(s) {
       return `<div><div class="pic"><img class="${['hop', '', 'sag'][k]}" src="${art(m, ['win', 'even', 'lose'][k])}" alt="" style="--s:${W}"></div><div class="who j"><span class="${k ? 'soft' : 'acc'}">${RANK[k]}</span> ${esc(m.nick)}</div><div class="mv j">${a === b ? `<b>${a}<small>개</small></b><span class="soft" style="font-size:14px">그대로</span>` : `<i>${a}</i>${`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${b > a ? '#B33C5E' : '#5D6E88'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${b > a ? 'M5 17L18 7M10 6.500h8.500V15' : 'M5 7l13 10M10 17.500h8.500V9'}"/></svg>`}<b class="${b > a ? 'acc' : ''}">${b}<small>개</small></b>`}</div><small class="role">${['공짜로 침', '게임비 냄', '2차 냄'][k]}</small></div>`;
     };
     return tabbed(`<header class="top">${brand()}${ttl('다음 당구 다마 수', g ? `${md(g.on)} 승부까지 반영했어요` : '첫 승부를 기다려요')}${stage(162, all().map((m, i) => fig(m, 'base', POSX[i], HOME[m.art], esc(m.nick), 2)).join(''), 178)}</header>`,
-      `<div class="three">${all().map((m) => { const c = g ? g.next[m.id] - g.start[m.id] : 0; return `<div class="count"><span>${esc(m.nick)}</span><div class="j">${s.d.now[m.id]}<small>개</small></div><p>${s.d.now[m.id] * 10}점${c ? ` <b class="acc">${signed(c)}</b>` : ''}</p></div>`; }).join('')}</div>
+      `${news()}<div class="three">${all().map((m) => { const c = g ? g.next[m.id] - g.start[m.id] : 0; return `<div class="count"><span>${esc(m.nick)}</span><div class="j">${s.d.now[m.id]}<small>개</small></div><p>${s.d.now[m.id] * 10}점${c ? ` <b class="acc">${signed(c)}</b>` : ''}</p></div>`; }).join('')}</div>
 <div class="pair">${admin() ? `<button class="btn" data-do="record">${s.draft ? '이어서 기록하기' : '승부 기록하기'}</button>` : ''}<button class="btn${admin() ? ' sky' : ''}" data-do="duel">결투 신청하기</button></div>
 ${d ? `<button class="date" data-duel="${d.id}">${face(M(d.from), 1.05)}<span><span class="j">${full(d.on)} 결투</span><small>${others().concat(me()).filter((m) => m.id !== d.from).map((m) => `${esc(m.nick)} ${reply(d, m.id)}`).join(', ')}</small></span>${ico(RIGHT, 18)}</button>` : ''}
 ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자세히 보기"><span><span class="j">지난번 승부</span><span>${md(g.on)}${ico(RIGHT, 18)}</span></span><div class="three">${g.rank.map(cell).join('')}</div></button>` : ''}`);
@@ -163,7 +169,7 @@ ${table('맥주 빨리 먹기', `${d.rounds}라운드`, '다마 합계', d.byBee
     const e = s.edit ?? s.newEdit(), same = JSON.stringify(e) === JSON.stringify(s.newEdit());
     const num = (label, key, v, unit = '개') => `<div class="row"><span>${label}</span>${admin() ? step(key, v + unit) : `<span class="j" style="font-size:19px">${v}${unit}</span>`}</div>`;
     return tabbed(`<header class="top">${brand()}<div style="padding:10px 0 20px">${ttl('설정', admin() ? '숫자는 나만 바꿀 수 있어요' : '숫자는 관리자가 바꿔요')}</div></header>`,
-      `<h2 style="font-size:18px;margin-bottom:10px">처음 시작한 다마 수</h2>${all().map((m) => num(`${face(m)}${esc(m.nick)}`, `base${m.id}`, e.base[m.id])).join('')}${admin() ? '<p class="nt" style="font-size:14px;line-height:21px">바꾸면 지난 기록의 다마 수도 함께 달라져요. 저장하기 전에 한 번 더 물어볼게요</p>' : ''}<div class="sec"><h2>규칙</h2></div>${num('이기고 질 때', 'win', e.win)}${num('맥주 1등과 꼴등', 'beer', e.beer)}${num('가장 적게', 'lo', e.lo)}${num('가장 많이', 'hi', e.hi)}${link('우리 룰 보기', '', 'rules')}
+      `<h2 style="font-size:18px;margin-bottom:10px">처음 시작한 다마 수</h2>${all().map((m) => num(`${face(m)}${esc(m.nick)}`, `base${m.id}`, e.base[m.id])).join('')}${admin() ? '<p class="nt" style="font-size:14px;line-height:21px">바꾸면 지난 기록의 다마 수도 함께 달라져요. 저장하기 전에 한 번 더 물어볼게요</p>' : ''}<div class="sec"><h2>규칙</h2></div>${num('이기고 질 때', 'win', e.win)}${num('맥주 1등과 꼴등', 'beer', e.beer)}${num('가장 적게', 'lo', e.lo)}${num('가장 많이', 'hi', e.hi)}${link('우리 룰 보기', '', 'rules')}${s.inApp ? link('결투 알림 시험해 보기', '', 'notice') : ''}
 ${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" data-do="keep"${same || s.busy ? ' disabled' : ''}>저장하기</button><div class="sec"><h2>기록 보관</h2></div>${link('기록 내려받기', '', 'export')}` : ''}<div class="c" style="margin-top:14px"><button class="tb soft" data-do="logout">이 휴대폰에서 로그아웃</button></div>`);
   }
   function rules() {
@@ -176,15 +182,16 @@ ${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" d
 
   // 로그인. 별명은 초대 링크로 들어온 사람에게만 서버가 알려준다.
   const step3 = (h, p) => `<li><b>${h}</b><span>${p}</span></li>`;
-  function login(ios) {
+  function login(ios, android) {
     let main; const cast = [{ art: 'b' }, { art: 'd' }, { art: 'g' }];
     if (!s.invite) main = '<h1>초대 링크로 들어와 주세요</h1><p class="sub">빵둥가리 셋만 들어올 수 있어요</p><label class="paste">받은 링크를 붙여 넣어도 돼요<input id="invite" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label><p class="msg" role="alert"></p><button class="btn" data-do="join">들어가기</button>';
     else if (ios) main = `<h1>홈 화면에 먼저 추가해 주세요</h1><p class="sub">로그인은 홈 화면에 생긴 앱에서 해요</p><button class="btn" style="margin-top:16px" data-do="copy">${s.copied ? '복사했어요' : '1. 초대 링크 복사하기'}</button><p class="msg" role="status">${esc(s.msg)}</p><ol class="steps">${/KAKAOTALK/i.test(navigator.userAgent) ? step3('먼저 사파리에서 열기', '사파리 주소창에 복사한 링크를 붙여 넣어주세요.') : ''}${step3('2. 홈 화면에 추가', '공유 버튼을 누르고 ‘홈 화면에 추가’를 눌러주세요.')}${step3('3. 새로 생긴 앱 열기', '홈 화면의 빵둥가리를 열고 복사한 링크를 붙여 넣으면 돼요.')}</ol>`;
+    else if (android) main = `<h1>앱을 먼저 설치해 주세요</h1><p class="sub">로그인은 설치한 앱에서 해요</p>${steps()}`;
     else if (s.done) main = `<div class="c"><img src="${art(s.who, 'win')}" alt="" width="190" height="190" style="margin-top:-20px"><h1>${esc(s.who.nick)}님, 한 판 칠까요?</h1><p class="sub">이제 이 휴대폰에서는 바로 열려요</p><button class="btn" style="margin-top:20px" data-do="start">시작하기</button></div>`;
     else if (s.who) main = `<div class="hello"><h1 style="font-size:24px">${esc(s.who.nick)}님, 반가워요</h1><button class="tb" data-do="rename">이름 바꾸기</button></div><p class="sub">비밀번호 여섯 자리를 눌러주세요</p><div class="dots" role="img" aria-label="여섯 자리 중 ${s.pin.length}자리 입력함">${[0, 1, 2, 3, 4, 5].map((i) => `<i${i < s.pin.length ? ' class="on"' : ''}></i>`).join('')}</div><p class="msg" role="alert">${esc(s.msg)}</p><div class="three keys j">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '지움'].map((k) => (k ? `<button data-key="${k}"${k === '지움' ? ' class="del"' : ''}${s.busy ? ' disabled' : ''}>${k}</button>` : '<span></span>')).join('')}</div>`;
     else main = `<h1>누구신가요?</h1><p class="sub">처음 한 번만 고르면 다음부터는 바로 열려요</p>${s.names ? `<div class="three pickme j">${s.names.map((n) => `<button data-name="${n.id}"><img src="${art(n, 'head')}" alt="" width="${{ b: 66, d: 80, g: 90 }[n.art]}">${esc(n.nick)}</button>`).join('')}</div>` : `<p class="msg" role="alert" style="margin-top:40px">${esc(s.msg || '불러오고 있어요')}</p>${s.msg ? '<button class="btn" data-do="names">다시 불러오기</button>' : ''}`}`;
     return `<div class="scroll login"><header class="top"><h2 class="sign">빵둥가리 당구장</h2>${stage(306, fig(cast[0], 'base', 66, 170) + fig(cast[2], 'base', 272, 226) + fig(cast[1], 'base', 168, 168), 322)}</header><main class="sheet">${main}</main></div>`;
   }
   const wait = () => `<div class="scroll"><header class="top"><h2 class="c" style="padding-top:calc(var(--u) * 78);font-size:calc(var(--u) * 47);line-height:1.25">빵둥가리 당구장</h2></header><main class="c" style="padding:60px 24px"><p>${esc(s.msg || '기록을 불러오고 있어요')}</p>${s.msg ? '<button class="btn" style="margin-top:20px" data-do="retry">다시 불러오기</button>' : ''}</main></div>`;
-  return { login, wait, main: () => ((s.page ? { day, photo, record, beer, result, duel, invite, rules }[s.page.name]() : { home, log, stats, guide, settings }[s.tab]()) || wait()) + ask(), range };
+  return { login, wait, main: () => ((s.page ? { day, photo, record, beer, result, duel, invite, rules, install }[s.page.name]() : { home, log, stats, guide, settings }[s.tab]()) || wait()) + ask(), range };
 }

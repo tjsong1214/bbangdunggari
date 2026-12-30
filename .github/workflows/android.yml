@@ -1,0 +1,48 @@
+name: 안드로이드 앱 제작
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write # 설치 파일을 누구나 받을 수 있게 올릴 때만 쓴다
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SIGNING: ${{ secrets.BBD_SIGNING }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 앱 만들기
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          TASK=assembleDebug; OUT=debug/app-debug.apk
+          if [ -n "$SIGNING" ]; then
+            # 비밀 값 하나에 '비밀번호:서명파일'을 함께 담았다.
+            CLEAN="$(printf %s "$SIGNING" | tr -d '[:space:]')"
+            export BBD_KEY_PASSWORD="${CLEAN%%:*}"
+            echo "::add-mask::$BBD_KEY_PASSWORD"
+            printf %s "${CLEAN#*:}" | base64 -d > "$RUNNER_TEMP/bbd.p12"
+            export BBD_KEYSTORE="$RUNNER_TEMP/bbd.p12"
+            TASK=assembleRelease; OUT=release/app-release.apk
+            echo "::notice::정식 서명으로 제작"
+          else
+            echo "::notice::서명 키가 없어 확인용으로만 제작"
+          fi
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          if ! /tmp/gradle-8.11.1/bin/gradle --no-daemon ":app:$TASK" > /tmp/build.log 2>&1; then
+            tail -80 /tmp/build.log
+            grep -E 'error:|What went wrong|> |FAILURE' /tmp/build.log | head -9 | sed 's/^/::error::/'
+            exit 1
+          fi
+          cp "app/build/outputs/apk/$OUT" /tmp/bbangdunggari.apk
+      - uses: actions/upload-artifact@v4
+        if: env.SIGNING != ''
+        with: { name: bbangdunggari-app, path: /tmp/bbangdunggari.apk, if-no-files-found: error, retention-days: 30 }
+      - name: 누구나 받을 수 있는 설치 파일로 올리기
+        if: env.SIGNING != '' && github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" /tmp/bbangdunggari.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "빵둥가리 당구장 1.0.$GITHUB_RUN_NUMBER" --notes "안드로이드 10 이상에서 쓸 수 있어요."

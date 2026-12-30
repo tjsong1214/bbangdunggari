@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+def keyFile = System.getenv('BBD_KEYSTORE')
+
+android {
+    namespace 'club.bbangdunggari.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'club.bbangdunggari.app'
+        minSdk 29
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName "1.0.${versionCode}"
+    }
+    signingConfigs {
+        // 서명 키는 GitHub Secrets에만 있다.
+        if (keyFile) release {
+            storeFile file(keyFile)
+            storePassword System.getenv('BBD_KEY_PASSWORD')
+            keyAlias 'bbd'
+            keyPassword System.getenv('BBD_KEY_PASSWORD')
+        }
+    }
+    buildTypes { release { if (keyFile) signingConfig signingConfigs.release } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

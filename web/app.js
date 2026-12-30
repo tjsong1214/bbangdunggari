@@ -10,7 +10,10 @@ const store = { // 남런과 주소가 같아서 이름 앞에 bbd를 붙여 구
 };
 const invited = new URLSearchParams(location.hash.slice(1)).get('i');
 if (invited) store.set('invite', invited);
-const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
+const phone = window.BbdApp; // 안드로이드 앱 안에서 열렸을 때만 있다
+const androidBrowser = /Android/.test(navigator.userAgent) && !phone;
+const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, want: location.hash.match(/^#d=([0-9a-f-]{36})$/)?.[1], latest: 0, updating: '', inApp: !!phone, android: androidBrowser, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
+const tellApp = () => phone?.setToken(s.token || '');
 const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 
 const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 판에 9장까지예요', gone: '이미 지워진 기록이에요' };
@@ -31,10 +34,10 @@ s.before = (w) => {
   return derive({ ...s.st, games }).now;
 };
 const view = makeViews(s);
-function use(st) { s.st = st; s.d = derive(st); store.set('state', JSON.stringify(st)); }
+function use(st) { s.st = st; if (s.want) { const id = s.want; s.want = null; if (st.duels.some((d) => d.id === id)) setTimeout(() => window.bbdDuel(id)); } s.d = derive(st); store.set('state', JSON.stringify(st)); }
 function render() {
   const old = app.querySelector('.scroll'), key = old?.dataset.keep, y = old?.scrollTop ?? 0, at = document.activeElement?.dataset?.in;
-  app.innerHTML = !s.token || s.done ? view.login(iosBrowser) : s.st ? view.main() : view.wait();
+  app.innerHTML = !s.token || s.done ? view.login(iosBrowser, androidBrowser) : s.st ? view.main() : view.wait();
   const now = app.querySelector('.scroll');
   if (now && key && now.dataset.keep === key) now.scrollTop = y;
   if (at) app.querySelector(`[data-in="${at}"]`)?.focus({ preventScroll: true });
@@ -62,7 +65,7 @@ async function load() {
   }
   render();
 }
-function logout() { for (const k of ['token', 'state', 'draft']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); return loadNames(); }
+function logout() { for (const k of ['token', 'state', 'draft']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
 /** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
 async function write(action, data, then) {
   if (s.busy) return;
@@ -72,14 +75,14 @@ async function write(action, data, then) {
   render();
 }
 async function loadNames() {
-  if (!s.invite || iosBrowser) return render();
+  if (!s.invite || iosBrowser || androidBrowser) return render();
   s.msg = ''; render();
   try { s.names = (await api('names', { invite: s.invite })).members; } catch (e) { if (e.message === 'invite') { store.set('invite', null); s.invite = null; } s.msg = say(e); }
   render();
 }
 async function login() {
   s.busy = true; s.msg = '확인하고 있어요'; render();
-  try { const { token } = await api('login', { invite: s.invite, member_id: s.who.id, pin: s.pin }); s.token = token; store.set('token', token); s.done = true; s.msg = ''; load(); } catch (e) { s.msg = say(e); }
+  try { const { token } = await api('login', { invite: s.invite, member_id: s.who.id, pin: s.pin }); s.token = token; store.set('token', token); tellApp(); s.done = true; s.msg = ''; load(); } catch (e) { s.msg = say(e); }
   s.pin = ''; s.busy = false; render();
 }
 
@@ -109,7 +112,13 @@ const DO = {
   cancel() { const { id } = s.page; ask('결투 신청을 취소할까요?', '다시 신청할 수 있어요', '취소하기', () => write('duel_cancel', { id }, home)); },
   rules() { open('rules'); }, logout() { ask('로그아웃할까요?', '다시 쓰려면 초대 링크와 비밀번호가 필요해요', '로그아웃', async () => { try { await api('logout'); } catch { s.ask = null; s.msg = '인터넷에 연결된 뒤에 로그아웃해 주세요'; return render(); } logout(); }); },
   keep() { const e = s.edit, base = s.st.members.some((m) => m.base !== e.base[m.id]), go = () => write('settings_save', e, () => { s.edit = null; s.msg = '저장했어요'; }); if (base || e.win !== s.st.rules.win || e.lo !== s.st.rules.lo || e.hi !== s.st.rules.hi) ask('정말 바꿀까요?', '지난 기록의 다마 수가 모두 새 숫자로 다시 계산돼요', '바꾸기', go); else go(); },
-  export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...s.st, games: s.st.games.map((g) => ({ ...g, photos: g.photos.length })) }, null, 1)], { type: 'application/json' })); a.download = `빵둥가리-기록-${s.st.today}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  export() { const text = JSON.stringify({ ...s.st, games: s.st.games.map((g) => ({ ...g, photos: g.photos.length })) }, null, 1), name = `빵둥가리-기록-${s.st.today}.json`; if (phone) { s.msg = phone.saveFile(name, text) ? '다운로드 폴더에 저장했어요' : '저장하지 못했어요'; return render(); } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  install() { open('install'); },
+  async move() { // 이름 하나에 휴대폰 한 대라서, 브라우저의 등록을 풀고 앱으로 넘어간다.
+    if (s.token) { try { await api('logout'); } catch (e) { if (e.message !== 'device') { s.msg = say(e); return render(); } } logout(); }
+    location.href = `bbd://join?i=${s.invite}`;
+  },
+  update() { phone.update(); }, notice() { const m = s.st.members.find((x) => x.id === s.st.me.id); phone.tryNotice(m.art, m.nick, '결투 신청!', `이렇게 보여요. ${s.st.guide.says[0]}`); },
   yes() { s.ask?.run(); }, no() { if (!s.busy) { s.ask = null; render(); } },
 };
 app.addEventListener('click', (e) => {
@@ -174,9 +183,19 @@ async function checkVersion() {
   try { const now = (await (await fetch('./version.json', { cache: 'no-store' })).json()).version; if (now === version || sessionStorage.getItem('bbd.reload') === now) return; sessionStorage.setItem('bbd.reload', now); location.reload(); } catch { /* 다음에 다시 확인한다 */ }
 }
 document.addEventListener('visibilitychange', checkVersion); setInterval(checkVersion, 60000);
+
+// 안드로이드 앱이 부르는 것들
+window.bbdDuel = (id) => { if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) open('invite', { id }); else { s.want = id; load(); } };
+window.bbdLatest = (n) => { s.latest = n; if (idle() && !s.page) render(); };
+window.bbdUpdate = (text) => { s.updating = text; if (idle() && !s.page) render(); };
+let looked = 0;
+const lookUpdate = () => { if (phone && !document.hidden && Date.now() - looked > 1800000) { looked = Date.now(); phone.checkUpdate(); } };
+document.addEventListener('visibilitychange', lookUpdate); setInterval(lookUpdate, 600000); lookUpdate();
+if (s.want) history.replaceState(null, '', location.pathname);
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
 const saved = s.token && store.json('state');
 if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); s.guide.id = saved.me.id; }
 render();
+tellApp();
 if (s.token) { load(); checkVersion(); } else loadNames();
