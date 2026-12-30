@@ -5,6 +5,7 @@ export const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 export const md = (d) => { const x = new Date(parse(d)); return `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`; };
 export const dow = (d) => '일월화수목금토'[new Date(parse(d)).getUTCDay()] + '요일';
 export const full = (d) => `${md(d)} ${dow(d)}`;
+export const ymd = (d) => `${d.slice(0, 4)}년 ${md(d)}`;
 export const RANK = ['1등', '2등', '꼴등'];
 export const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 
