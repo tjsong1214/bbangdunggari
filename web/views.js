@@ -4,7 +4,9 @@ const APK = 'https://github.com/tjsong1214/bbangdunggari/releases/latest/downloa
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ico = (d, w = 22, s = 2.2) => `<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const LEFT = 'M15 5l-7 7 7 7', RIGHT = 'M9 5l7 7-7 7', PLUS = 'M12 6v12M6 12h12', MINUS = 'M6 12h12';
-const art = (m, pose) => `./art/${m.art}-${pose}.svg`;
+// 그림에도 버전을 붙여, 그림이 바뀌면 휴대폰에 남은 예전 그림 대신 새 그림을 받게 한다.
+const V = document.querySelector('meta[name="version"]')?.content;
+const art = (m, pose) => `./art/${m.art}-${pose}.svg${V && V !== 'dev' ? `?v=${V}` : ''}`;
 const SIZE = { b: 31, d: 36, g: 39 }, LINE = { b: '#DFA04A', d: '#4A626F', g: '#F0735A' };
 const face = (m, k = 1, pose = 'head') => `<span class="face"><img class="head" src="${art(m, pose)}" alt="" width="${Math.round(SIZE[m.art] * k)}" height="${Math.round(40 * k)}"></span>`;
 const TABS = [['guide', '', 'M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 1 0 0-17M9 10v.5M15 10v.5M8.500 14.200q3.500 3 7 0'], ['log', '기록', 'M5 4h14v16H5zM9 9h6M9 13h6'], ['home', '홈'], ['stats', '통계', 'M5 20v-6M12 20V5M19 20v-10'], ['settings', '설정', 'M4 7h10M18 7h2M4 17h2M10 17h10M18 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0']];

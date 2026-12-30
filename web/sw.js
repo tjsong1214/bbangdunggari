@@ -28,6 +28,6 @@ self.addEventListener('fetch', (e) => {
   if (u.searchParams.has('v') || !own) return e.respondWith(caches.match(q).then((r) => r || fetch(q).then(async (n) => {
     if (own) { const c = await caches.open(BOX); for (const k of await c.keys()) { const o = new URL(k.url); if (o.pathname === u.pathname && o.search !== u.search) await c.delete(k); } }
     return keep(q, n);
-  })));
-  e.respondWith(fetch(q).then((r) => keep(q, r)).catch(async () => (await caches.match(q)) || Response.error()));
+  }).catch(async () => (await caches.match(q, { ignoreSearch: true })) || Response.error())));
+  e.respondWith(fetch(q, { cache: 'no-cache' }).then((r) => keep(q, r)).catch(async () => (await caches.match(q)) || Response.error()));
 });
