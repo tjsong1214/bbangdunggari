@@ -66,6 +66,8 @@ final class News {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL, "결투 알림", NotificationManager.IMPORTANCE_HIGH));
         int picture = "d".equals(art) ? R.drawable.face_d : "g".equals(art) ? R.drawable.face_g : R.drawable.face_b;
+        // 휴대폰 맨 윗줄은 색을 빼고 모양만 보여주므로 캐릭터의 윤곽을 따로 쓴다.
+        int shape = "d".equals(art) ? R.drawable.ic_d : "g".equals(art) ? R.drawable.ic_g : R.drawable.ic_b;
         Bitmap face = BitmapFactory.decodeResource(c.getResources(), picture);
         Icon icon = Icon.createWithAdaptiveBitmap(face);
         Person person = new Person.Builder().setName(nick).setKey(art).setIcon(icon).setImportant(true).build();
@@ -79,7 +81,7 @@ final class News {
         }
         Notification.MessagingStyle style = new Notification.MessagingStyle(new Person.Builder().setName("나").build())
                 .addMessage(title + "\n" + text, System.currentTimeMillis(), person);
-        manager.notify(id, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_ball).setColor(0xFFB33C5E)
+        manager.notify(id, new Notification.Builder(c, CHANNEL).setSmallIcon(shape).setColor(0xFFB33C5E)
                 .setContentTitle(nick).setContentText(title + " " + text).setStyle(style).setShortcutId(art).setLargeIcon(face)
                 .setCategory(Notification.CATEGORY_MESSAGE).setShowWhen(true).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, id, new Intent(open).putExtra("duel", duel), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
