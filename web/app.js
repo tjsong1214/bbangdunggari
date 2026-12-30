@@ -80,10 +80,16 @@ async function loadNames() {
   try { s.names = (await api('names', { invite: s.invite })).members; } catch (e) { if (e.message === 'invite') { store.set('invite', null); s.invite = null; } s.msg = say(e); }
   render();
 }
+/** 번호를 누를 때는 화면을 새로 그리지 않고 점과 안내만 바꾼다. 그래야 보던 자리가 움직이지 않는다. */
+function dots() {
+  app.querySelectorAll('.dots i').forEach((el, i) => el.classList.toggle('on', i < s.pin.length));
+  app.querySelector('.dots').setAttribute('aria-label', `여섯 자리 중 ${s.pin.length}자리 입력함`);
+  app.querySelector('.msg').textContent = s.msg; app.querySelectorAll('[data-key]').forEach((el) => { el.disabled = s.busy; });
+}
 async function login() {
-  s.busy = true; s.msg = '확인하고 있어요'; render();
+  s.busy = true; s.msg = '확인하고 있어요'; dots();
   try { const { token } = await api('login', { invite: s.invite, member_id: s.who.id, pin: s.pin }); s.token = token; store.set('token', token); tellApp(); s.done = true; s.msg = ''; load(); } catch (e) { s.msg = say(e); }
-  s.pin = ''; s.busy = false; render();
+  s.pin = ''; s.busy = false; if (s.done || !app.querySelector('.dots')) render(); else dots();
 }
 
 const blank = (on) => ({ id: null, on, venue: '', bar: '', rank: [], beers: [] });
@@ -141,7 +147,7 @@ app.addEventListener('click', (e) => {
   else if (d.answer) write('duel_reply', { id: s.page.id, yes: d.answer === '1' });
   else if (d.who) { s.guide.id = +d.who; render(); } else if (d.pose) { s.guide.pose = +d.pose; render(); }
   else if (d.name) { s.who = s.names.find((n) => n.id === +d.name); s.pin = ''; s.msg = ''; render(); }
-  else if (d.key && !s.busy) { s.pin = d.key === '지움' ? s.pin.slice(0, -1) : (s.pin + d.key).slice(0, 6); s.msg = ''; if (s.pin.length === 6) login(); else render(); }
+  else if (d.key && !s.busy) { s.pin = d.key === '지움' ? s.pin.slice(0, -1) : (s.pin + d.key).slice(0, 6); s.msg = ''; if (s.pin.length === 6) login(); else dots(); }
 });
 app.addEventListener('input', ({ target: t }) => { const k = t.dataset.in; if (!k || k === 'on') return; if (s.page.name === 'record') setDraft({ ...s.draft, [k]: t.value }); else s.page[k] = t.value; });
 app.addEventListener('change', ({ target: t }) => {
@@ -179,7 +185,7 @@ document.addEventListener('visibilitychange', refresh); addEventListener('online
 addEventListener('hashchange', () => { if (!s.token) location.reload(); });
 const version = document.querySelector('meta[name=version]').content;
 async function checkVersion() {
-  if (version === 'dev' || !idle() || s.page) return;
+  if (version === 'dev' || document.hidden || (s.token ? !idle() || s.page : s.pin || s.busy)) return; // 로그인 전에도 새 화면으로 바꾼다
   try { const now = (await (await fetch('./version.json', { cache: 'no-store' })).json()).version; if (now === version || sessionStorage.getItem('bbd.reload') === now) return; sessionStorage.setItem('bbd.reload', now); location.reload(); } catch { /* 다음에 다시 확인한다 */ }
 }
 document.addEventListener('visibilitychange', checkVersion); setInterval(checkVersion, 60000);
@@ -198,4 +204,5 @@ const saved = s.token && store.json('state');
 if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); s.guide.id = saved.me.id; }
 render();
 tellApp();
-if (s.token) { load(); checkVersion(); } else loadNames();
+if (s.token) load(); else loadNames();
+checkVersion();
