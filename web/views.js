@@ -17,8 +17,8 @@ export function makeViews(s) {
   const brand = () => '<div class="brand j">빵둥가리 당구장</div>';
   const nav = () => `<nav aria-label="메뉴">${TABS.map(([id, t, d]) => `<button data-tab="${id}"${id === 'home' ? ' class="home"' : ''}${s.tab === id ? ' aria-current="page"' : ''}><span>${id === 'home' ? face(me(), 1.05) : ico(d, 24, 2)}</span>${id === 'guide' ? esc(s.st.guide.tab) : t}</button>`).join('')}</nav>`;
   const off = () => (s.offline ? '<p class="off" role="status">인터넷이 없어요. 마지막으로 받은 기록이에요</p>' : '');
-  // 위쪽 제목과 캐릭터는 그대로 두고 하얀 부분만 움직인다. 빵둥갈은 그림이 커서 함께 움직인다.
-  const tabbed = (top, sheet, cls = '') => { const keep = `data-keep="${s.tab}"`, whole = s.tab === 'guide'; return `<div class="scroll tabbed${whole ? '' : ' fixed'}"${whole ? ` ${keep}` : ''}>${top}<main class="sheet ${cls}"${whole ? '' : ` ${keep}`}>${off()}${sheet}</main></div>${nav()}`; };
+  // 위쪽 제목과 캐릭터는 그대로 두고 하얀 부분만 움직인다.
+  const tabbed = (top, sheet, cls = '') => `<div class="scroll tabbed fixed${s.tab === 'guide' ? ' cast' : ''}">${top}<main class="sheet ${cls}" data-keep="${s.tab}${s.tab === 'guide' ? s.guide.id ?? '' : ''}">${off()}${sheet}</main></div>${nav()}`;
   const page = (top, sheet) => `<div class="scroll" data-keep="${s.page.name}">${top}<main class="sheet">${sheet}</main></div>`;
   const back = (right = '') => `<div class="bar"><button class="ib" data-do="back" aria-label="돌아가기">${ico(LEFT)}</button>${right}</div>`;
   const ttl = (a, b) => `<div class="ttl"><h1>${a}</h1><p>${b}</p></div>`;
@@ -160,9 +160,14 @@ ${table('맥주 빨리 먹기', `${d.rounds}라운드`, '다마 합계', d.byBee
   // 빵둥갈
   const POSES = [['base', '기본'], ['win', '1등'], ['even', '2등'], ['lose', '꼴등'], ['drink', '맥주']];
   function guide() {
-    const g = s.st.guide, m = M(s.guide.id) ?? all()[0], c = g.who[m.id], p = s.guide.pose;
-    return tabbed(`<header class="top">${brand()}<div class="big c" style="padding-top:14px"><h1>${esc(m.nick)}</h1><p>${esc(c.tag)}</p></div>${stage(262, fig(m, POSES[p][0], 195, { b: 268, d: 262, g: 280 }[m.art], `${esc(m.nick)} ${POSES[p][1]}`), 136)}</header>`,
-      `<div class="three names j">${all().map((o) => `<button data-who="${o.id}" aria-pressed="${o.id === m.id}">${face(o, .85)}${esc(o.nick)}</button>`).join('')}</div><p class="story">${esc(c.story)}</p><div class="poses">${POSES.map(([k, t], i) => `<button data-pose="${i}" aria-pressed="${i === p}"><img src="${art(m, k)}" alt="">${t}</button>`).join('')}</div><p class="pose">${esc(g.poses[p])}</p><section class="born"><h2>${esc(g.bornTitle)}</h2><div class="j">${all().map((o) => `<span>${esc(o.nick.slice(0, -1))}<span class="acc">${esc(o.nick.slice(-1))}</span></span>`).join('')}</div><p>${esc(g.born)}</p></section>`);
+    const g = s.st.guide, m = M(s.guide.id), p = s.guide.pose, [b, d, k] = all();
+    const chips = `<div class="four names j"><button data-who="0" aria-pressed="${!m}">모두</button>${all().map((o) => `<button data-who="${o.id}" aria-pressed="${o === m}">${face(o, .72)}${esc(o.nick)}</button>`).join('')}</div>`;
+    const head = (h, t, figs) => `<header class="top">${brand()}<div class="big c"><h1>${esc(h)}</h1><p>${esc(t)}</p></div>${stage(200, figs, 128)}</header>`;
+    // 처음에는 셋이 함께, 이름을 누르면 그 한 명만 나온다.
+    if (!m) return tabbed(head(g.tab, '셋이 모이면 빵둥가리', fig(b, 'base', 66, 170, esc(b.nick)) + fig(k, 'base', 272, 226, esc(k.nick)) + fig(d, 'base', 168, 168, esc(d.nick))),
+      `${chips}<section class="born"><h2>${esc(g.bornTitle)}</h2><div class="j">${all().map((o) => `<span>${esc(o.nick.slice(0, -1))}<span class="acc">${esc(o.nick.slice(-1))}</span></span>`).join('')}</div><p>${esc(g.born)}</p></section><div style="margin-top:12px">${all().map((o) => `<button class="row" data-who="${o.id}" style="min-height:62px"><span>${face(o)}<span><span class="j" style="display:block;font-size:18px;line-height:23px">${esc(o.nick)}</span><span class="soft" style="display:block;font-size:14px;line-height:20px">${esc(g.who[o.id].tag)}</span></span></span><span class="soft">${ico(RIGHT, 18)}</span></button>`).join('')}</div>`);
+    return tabbed(head(m.nick, g.who[m.id].tag, fig(m, POSES[p][0], 195, POSES[p][0] === 'win' ? 212 : 238, `${esc(m.nick)} ${POSES[p][1]}`)),
+      `${chips}<p class="story">${esc(g.who[m.id].story)}</p><div class="poses">${POSES.map(([q, t], i) => `<button data-pose="${i}" aria-pressed="${i === p}"><img src="${art(m, q)}" alt="">${t}</button>`).join('')}</div><p class="pose">${esc(g.poses[p])}</p>`);
   }
 
   // 설정과 룰

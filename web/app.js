@@ -163,7 +163,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
-  else if (d.tab) { s.tab = d.tab; s.cal = null; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
+  else if (d.tab) { s.tab = d.tab; s.cal = null; s.guide = { id: null, pose: 0 }; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
   else if (d.game) open('day', { id: d.game }); else if (d.duel) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id: d.duel }); } else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
   else if (d.turn) { s.page.i += +d.turn; render(); }
   else if (d.day) { s.cal.day = d.day; render(); } else if (d.mon) { s.cal.k += +d.mon; render(); }
@@ -177,7 +177,7 @@ app.addEventListener('click', (e) => {
   } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
   else if (d.say) { s.page.say = +d.say; render(); }
   else if (d.answer) { const { id } = s.page; write('duel_reply', { id, yes: d.answer === '1' }, () => { if (d.answer === '1') s.fx = () => move($('.stage img'), 'joy'); tellPush('reply', id); }); }
-  else if (d.who) { s.guide.id = +d.who; s.fx = () => move($('.stage img'), 'hello'); render(); } else if (d.pose) { s.guide.pose = +d.pose; s.fx = () => move($('.stage img'), ['nod', 'joy', 'nod', 'slump', 'sip'][s.guide.pose]); render(); }
+  else if (d.who) { const id = +d.who || null; if (id !== s.guide.id) { s.guide = { id, pose: 0 }; s.fx = () => app.querySelectorAll('.stage img').forEach((el, i) => move(el, 'hello', i * 110)); render(); } } else if (d.pose) { s.guide.pose = +d.pose; s.fx = () => move($('.stage img'), ['nod', 'joy', 'nod', 'slump', 'sip'][s.guide.pose]); render(); }
   else if (d.name) { s.who = s.names.find((n) => n.id === +d.name); s.pin = ''; s.msg = ''; render(); }
   else if (d.key && !s.busy) { s.pin = d.key === '지움' ? s.pin.slice(0, -1) : (s.pin + d.key).slice(0, 6); s.msg = ''; if (s.pin.length === 6) login(); else dots(); }
 });
@@ -235,7 +235,7 @@ if (s.want) history.replaceState(null, '', location.pathname);
 navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
 const saved = s.token && store.json('state');
-if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); s.guide.id = saved.me.id; }
+if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); }
 render();
 tellApp();
 if (s.token) { hello(); load().then(hello); pushKeep(); } else loadNames();
