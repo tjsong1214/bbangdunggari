@@ -67,7 +67,9 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 
 .title { display: flex; align-items: center; justify-content: space-between; padding: 26px 20px 20px 24px; }
 .pill { display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 18px 0 15px; border-radius: 24px; background: var(--pink); font-size: 17px; }
-.logs { padding-left: 16px; padding-right: 16px; } .logs h2 { margin-top: 18px; font-size: 19px; line-height: 26px; } .logs h2:first-of-type { margin-top: 0; }
+.logs { padding-left: 16px; padding-right: 16px; } .logs h3 { margin-top: 18px; font-size: 19px; line-height: 26px; } .year + h3 { margin-top: 2px; }
+/* 어느 해를 보고 있는지 알 수 있게, 내려도 연도는 위에 남는다. */
+.year { position: sticky; z-index: 1; top: 0; display: flex; align-items: baseline; justify-content: space-between; margin: 0 -16px; padding: 16px 20px 8px 16px; background: #fff; font-size: 25px; line-height: 32px; } .year small { font: 500 15px/20px 'Noto Sans KR', sans-serif; color: var(--soft); } .logs { padding-top: 0; } section + section .year { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 16px; }
 .card { position: relative; display: block; width: 100%; height: 140px; margin-top: 10px; border-radius: 24px; background: var(--tint); overflow: hidden; text-align: left; }
 .card > img { position: absolute; left: calc(72px - var(--s) * .5px); bottom: calc(6px - var(--s) * .029px); width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); }
 .card > span { position: absolute; left: 150px; right: 12px; top: 18px; } .card .when { display: flex; justify-content: space-between; align-items: center; font-size: 14px; line-height: 20px; color: var(--soft); } .card .won { display: block; margin-top: 3px; font-size: 27px; line-height: 36px; }
