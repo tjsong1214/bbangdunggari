@@ -72,6 +72,9 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 .card > img { position: absolute; left: calc(72px - var(--s) * .5px); bottom: calc(6px - var(--s) * .029px); width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); }
 .card > span { position: absolute; left: 150px; right: 12px; top: 18px; } .card .when { display: flex; justify-content: space-between; align-items: center; font-size: 14px; line-height: 20px; color: var(--soft); } .card .won { display: block; margin-top: 3px; font-size: 27px; line-height: 36px; }
 .rest { display: flex; gap: 8px; margin-top: 9px; font-size: 14px; line-height: 18px; white-space: nowrap; } .rest > span { display: flex; align-items: center; gap: 5px; } .rest .face { width: 30px; }
+/* 폭이 좁은 휴대폰에서도 꼴등 이름이 잘리지 않게 한다. */
+@media (max-width: 389px) { .card > span { left: 141px; right: 9px; } .rest { gap: 5px; } .rest > span { gap: 3px; } }
+@media (max-width: 359px) { .rest { gap: 10px; } .rest .face { display: none; } }
 .empty { padding: 40px 0; text-align: center; color: var(--soft); }
 
 .dim { position: absolute; z-index: 5; inset: 0; background: rgba(47, 63, 92, .45); display: flex; flex-direction: column; justify-content: flex-end; }
@@ -102,11 +105,11 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 .cast { --u: max(.4px, min(calc(var(--w) / 390), calc((100dvh - var(--top) - var(--bot) - 76px - 112px - 300px) / 200))); }
 .cast .arc { top: calc(var(--top) + 116px + var(--u) * 14) !important; }
 .cast .stage { width: calc(var(--u) * 390); margin: 0 auto; }
-.names { gap: 7px; } .names button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 52px; min-width: 0; border-radius: 18px; background: var(--tint); font-size: 17px; } [aria-pressed=true].on, .names .face { width: 30px; } .names [aria-pressed=true] { background: var(--pink); }
+.names { gap: 7px; } .names button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 52px; min-width: 0; border-radius: 18px; background: var(--tint); font-size: 17px; } .names .face { width: 30px; } .names [aria-pressed=true] { background: var(--pink); }
 .poses { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 14px; } .poses button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 96px; padding-bottom: 9px; border-radius: 18px; font-size: 14px; line-height: 18px; overflow: hidden; } .poses [aria-pressed=true] { background: var(--bg); } .poses img { flex: none; width: 72px; height: 72px; margin: 0 -8px 2px; }
 .story { min-height: 75px; margin: 18px 4px 0; line-height: 25px; } .pose { min-height: 48px; margin: 12px 4px 0; font-size: 15px; color: var(--soft); } .born { margin-top: 18px; padding: 20px 16px 22px; border-radius: 24px; background: var(--tint); text-align: center; } .born h2 { font-size: 20px; line-height: 28px; } .born div { display: flex; justify-content: center; gap: 22px; margin-top: 12px; font-size: 27px; line-height: 36px; } .born p { margin-top: 10px; font-size: 15px; color: var(--soft); }
 .rule { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); } .rule:first-child { border: 0; } .rule img { width: 92px; height: 92px; } .rule h2 { font-size: 19px; line-height: 26px; } .rule p { font-size: 15px; line-height: 23px; color: var(--soft); }
-.says { display: grid; gap: 8px; margin-top: 8px; } .says button { min-height: 48px; padding: 0 18px; border-radius: 16px; background: var(--tint); text-align: left; } .quote { margin-top: 6px; font-size: 27px; line-height: 38px; text-align: center; }
+.says { display: grid; gap: 8px; margin-top: 8px; } .says button { min-height: 48px; padding: 0 18px; border-radius: 16px; background: var(--tint); text-align: left; } .says [aria-pressed=true] { background: var(--pink); } .quote { margin-top: 6px; font-size: 27px; line-height: 38px; text-align: center; }
 
 /* 키패드가 언제나 한 화면에 들어오게, 휴대폰이 짧으면 위쪽 그림을 그만큼 줄인다. */
 .login { --u: max(.3px, min(calc(var(--w) / 390), calc((100dvh - var(--top) - var(--bot) - 408px) / 340))); }
