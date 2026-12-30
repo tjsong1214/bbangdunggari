@@ -143,20 +143,32 @@ ${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
   }
 
   // 통계
+  // 통계: 당구와 맥주를 나눠서 보여준다.
+  const KEEP = 10; // 다마 수 변화는 최근 열 판까지
+  /** 한 사람씩 따로 그린다. 1개의 높이는 셋이 같아서 서로 견줄 수 있다. */
+  function track() {
+    const t = s.d.track.slice(-KEEP - 1), end = t.length - 1, X0 = 66, X1 = 268, x = (i) => (end ? X0 + i * ((X1 - X0) / end) : X1);
+    const rows = all().map((m) => { const v = t.map((c) => c[m.id]); return { m, v, hi: Math.max(...v), lo: Math.min(...v) }; });
+    const unit = Math.min(26, 104 / Math.max(1, ...rows.map((r) => r.hi - r.lo))); let at = 0;
+    const g = rows.map(({ m, v, hi, lo }, k) => {
+      const h = Math.max(unit, (hi - lo) * unit) + 68, y = (n) => at + 34 + (hi - n) * unit + (hi === lo ? unit / 2 : 0), mid = at + h / 2, c = LINE[m.art], gap = v[end] - v[0];
+      const dots = v.map((n, i) => { const up = i ? n - v[i - 1] : 0; return !up && i && i < end ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(n)}" r="${i === end ? 6 : 4.500}" fill="${i ? c : '#fff'}" stroke="${c}" stroke-width="2.500"/>${(up && i < end) || !i ? `<text x="${x(i).toFixed(1)}" y="${y(n) + (up < 0 || (!i && v[1] > n) ? 22 : -11)}" text-anchor="middle" font-size="14" font-weight="700" fill="#2F3F5C">${n}</text>` : ''}`; }).join('');
+      const out = `${k ? `<path d="M0 ${at}H350" stroke="#E4E9F2"/>` : ''}<image href="${art(m, 'head')}" x="2" y="${mid - 27}" width="38" height="36"/><text x="21" y="${mid + 25}" text-anchor="middle" font-size="13">${esc(m.nick)}</text><path d="M${X0} ${y(v[0])}H${X1}" stroke="#AEBBCD" stroke-width="1.500" stroke-dasharray="3 5"/><path d="M${v.map((n, i) => `${x(i).toFixed(1)} ${y(n)}`).join('L')}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>${dots}<text class="j" x="318" y="${mid + 3}" text-anchor="middle" font-size="27" fill="#2F3F5C">${v[end]}</text><text x="318" y="${mid + 22}" text-anchor="middle" font-size="14" font-weight="700" fill="${gap > 0 ? '#B33C5E' : '#5D6E88'}">${gap ? signed(gap) : '–'}</text>`;
+      at += h; return out;
+    }).join('');
+    return `<div class="st"><h2>다마 수 변화</h2>${s.d.games.length > KEEP ? `<span class="soft">최근 ${KEEP}판</span>` : ''}</div><svg class="chart" role="img" aria-label="${rows.map(({ m, v }) => `${esc(m.nick)} ${v[0]}개에서 ${v[end]}개`).join(', ')}" viewBox="0 0 350 ${at}" fill="#5D6E88">${g}</svg><p class="nt">점선은 ${s.d.games.length > KEEP ? `${KEEP}판 전` : '시작한'} 다마 수예요</p>`;
+  }
   function stats() {
-    const d = s.d, ids = all().map((m) => m.id);
-    const table = (name, cnt, last, order, by, val) => `<div class="st"><h2>${name}</h2><span class="soft">${cnt}</span></div><div class="tbl hd"><span></span><span>1등</span><span>2등</span><span>3등</span><span>${last}</span></div>${order.map((id, i) => `<div class="tbl"><span>${face(M(id))}${nick(id)}</span>${by[id].map((n) => `<span>${n}</span>`).join('')}<span class="j${i ? '' : ' acc'}">${val(id)}</span></div>`).join('')}`;
-    const v = d.track.flatMap((t) => Object.values(t)), hi = Math.ceil((Math.max(...v) + 1) / 5) * 5, lo = Math.max(0, Math.floor((Math.min(...v) - 1) / 5) * 5), H = 150;
-    const y = (n) => 8 + (hi - n) / (hi - lo) * H, x = (i) => 26 + i * (248 / Math.max(1, d.track.length - 1)); let grid = '';
-    for (let n = lo; n <= hi; n += 5) grid += `<path d="M26 ${y(n)}H274" stroke="#E4E9F2"/><text x="18" y="${y(n) + 4}" text-anchor="end">${n}</text>`;
-    // 이름표가 겹치지 않게 위아래로 밀어 놓는다.
-    const tags = [...all()].sort((a, b) => d.now[b.id] - d.now[a.id]).map((m) => ({ m, at: y(d.now[m.id]) }));
-    tags.forEach((t, i) => { if (i) t.at = Math.max(t.at, tags[i - 1].at + 30); }); const over = Math.max(0, tags.at(-1).at - (H + 4)); tags.forEach((t) => { t.at -= over; });
-    const lines = all().map((m) => `<path d="M${d.track.map((t, i) => `${x(i).toFixed(1)} ${y(t[m.id]).toFixed(1)}`).join('L')}" fill="none" stroke="${LINE[m.art]}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(d.track.length - 1)}" cy="${y(d.now[m.id])}" r="5" fill="${LINE[m.art]}"/>`).join('');
+    const d = s.d, ids = all().map((m) => m.id), beer = s.stat === 'beer', step = s.st.rules.beer;
+    const table = (name, cnt, last, order, by, val) => `<div class="st"><h2>${name}</h2><span class="soft">${cnt}</span></div><div class="tbl hd${last ? '' : ' no'}"><span></span><span>1등</span><span>2등</span><span>3등</span>${last ? `<span>${last}</span>` : ''}</div>${order.map((id, i) => `<div class="tbl${last ? '' : ' no'}"><span>${face(M(id))}${nick(id)}</span>${by[id].map((n) => `<span>${n}</span>`).join('')}${last ? `<span class="j${i ? '' : ' acc'}">${val(id)}</span>` : ''}</div>`).join('')}`;
     const top = (k, t) => { const o = most(d.pool, k, ids); return `<div><small>${t}</small>${o ? `${names(o.who)} ${o.n}번` : '아직 없어요'}</div>`; };
-    return tabbed(`<header class="top">${brand()}<div class="arc" style="top:calc(var(--u) * 116);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:34px 24px 40px"><h1>통계</h1><p>${d.games.length ? `${ymd(d.games[0].on)}부터` : '아직 승부 없음'}</p></div><div class="stage" style="--h:0">${fig(me(), 'base', 300, 156, '', 0)}</div></header>`,
-      `${table('당구', `${d.games.length}판`, '승점', d.byPoint, d.pool, (id) => `${d.point(id)}점`)}<p class="nt">1등 3점, 2등 1점, 3등 0점</p><div class="st"><h2>다마 수 변화</h2></div><svg class="chart" role="img" aria-label="지금 다마 수: ${all().map((m) => `${esc(m.nick)} ${d.now[m.id]}개`).join(', ')}" viewBox="0 0 350 ${H + 34}" font-size="12" fill="#5D6E88">${grid}${lines}<text x="26" y="${H + 28}" text-anchor="middle">시작</text><text x="274" y="${H + 28}" text-anchor="end">지금</text>${tags.map(({ m, at }) => `<image href="${art(m, 'head')}" x="286" y="${at - 14}" width="32" height="28"/><text x="324" y="${at + 6}" font-size="16" font-weight="700" fill="#2F3F5C">${d.now[m.id]}</text>`).join('')}</svg>
-${table('맥주 빨리 먹기', `${d.rounds}라운드`, '다마 합계', d.byBeer, d.beer, (id) => (d.sway(id) ? `${signed(d.sway(id))}개` : '0개'))}<p class="nt">1등 할 때마다 −${s.st.rules.beer}개, 3등 할 때마다 +${s.st.rules.beer}개를 모두 더한 수예요. 그날 판에만 쓰고 다음 다마 수에는 이어지지 않아요</p><div class="duo">${top(1, '게임비를 가장 많이 낸 사람')}${top(2, '2차를 가장 많이 산 사람')}</div>`);
+    const wide = Math.max(1, ...ids.map((id) => Math.abs(d.sway(id))));
+    const sums = () => `<div class="st"><h2>다마 합계</h2></div>${[...ids].sort((a, b) => d.sway(a) - d.sway(b)).map((id) => { const n = d.sway(id); return `<div class="sum"><span>${face(M(id))}${nick(id)}</span><span class="axis"><i class="${n < 0 ? 'less' : 'more'}" style="width:${Math.abs(n) / wide * 50}%"></i></span><span class="j">${n ? signed(n) : 0}개</span></div>`; }).join('')}<p class="nt">1등 할 때마다 −${step}개, 3등 할 때마다 +${step}개를 모두 더한 수예요. 그날 판에만 쓰고 다음 다마 수에는 이어지지 않아요</p>`;
+    const chip = (id, t, n) => `<button data-stat="${id}" aria-pressed="${beer === (id === 'beer')}">${t}<small>${n}</small></button>`;
+    return tabbed(`<header class="top">${brand()}<div class="arc" style="top:calc(var(--u) * 116);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:34px 24px 40px"><h1>통계</h1><p>${d.games.length ? `${ymd(d.games[0].on)}부터` : '아직 승부 없음'}</p></div><div class="stage" style="--h:0">${fig(me(), beer ? 'drink' : 'base', 300, 156, '', 0)}</div></header>`,
+      `<div class="parts j">${chip('pool', '당구', `${d.games.length}판`)}${chip('beer', '맥주', `${d.rounds}라운드`)}</div>${beer
+        ? `${sums()}${table('맥주 빨리 먹기', '', '', d.byBeer, d.beer)}`
+        : `${table('승점', '1등 3점, 2등 1점, 3등 0점', '승점', d.byPoint, d.pool, (id) => `${d.point(id)}점`)}${track()}<div class="duo">${top(1, '게임비를 가장 많이 낸 사람')}${top(2, '2차를 가장 많이 산 사람')}</div>`}`);
   }
 
   // 빵둥갈

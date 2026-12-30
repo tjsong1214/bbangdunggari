@@ -14,7 +14,7 @@ if (invited) store.set('invite', invited);
 const PUSH = API + '-push';
 const phone = window.BbdApp; // 안드로이드 앱 안에서 열렸을 때만 있다
 const androidBrowser = /Android/.test(navigator.userAgent) && !phone;
-const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, want: location.hash.match(/^#d=([0-9a-f-]{36})$/)?.[1], latest: 0, updating: '', inApp: !!phone, android: androidBrowser, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
+const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, stat: 'pool', want: location.hash.match(/^#d=([0-9a-f-]{36})$/)?.[1], latest: 0, updating: '', inApp: !!phone, android: androidBrowser, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
 const tellApp = () => phone?.setToken(s.token || '');
 const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 
@@ -163,7 +163,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
-  else if (d.tab) { s.tab = d.tab; s.cal = null; s.guide = { id: null, pose: 0 }; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
+  else if (d.tab) { s.tab = d.tab; s.cal = null; s.guide = { id: null, pose: 0 }; s.stat = 'pool'; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
   else if (d.game) open('day', { id: d.game }); else if (d.duel) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id: d.duel }); } else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
   else if (d.turn) { s.page.i += +d.turn; render(); }
   else if (d.day) { s.cal.day = d.day; render(); } else if (d.mon) { s.cal.k += +d.mon; render(); }
@@ -175,6 +175,7 @@ app.addEventListener('click', (e) => {
     else { s.edit ??= s.newEdit(); s.msg = ''; if (k.startsWith('base')) s.edit.base[k.slice(4)] = move(s.edit.base[k.slice(4)], [1, 60]); else s.edit[k] = move(s.edit[k], LIMIT[k]); }
     render();
   } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
+  else if (d.stat) { if (d.stat !== s.stat) { s.stat = d.stat; s.fx = () => move($('.stage img'), s.stat === 'beer' ? 'sip' : 'nod'); render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); } }
   else if (d.say) { s.page.say = +d.say; render(); }
   else if (d.answer) { const { id } = s.page; write('duel_reply', { id, yes: d.answer === '1' }, () => { if (d.answer === '1') s.fx = () => move($('.stage img'), 'joy'); tellPush('reply', id); }); }
   else if (d.who) { const id = +d.who || null; if (id !== s.guide.id) { s.guide = { id, pose: 0 }; s.fx = () => app.querySelectorAll('.stage img').forEach((el, i) => move(el, 'hello', i * 110)); render(); } } else if (d.pose) { s.guide.pose = +d.pose; s.fx = () => move($('.stage img'), ['nod', 'joy', 'nod', 'slump', 'sip'][s.guide.pose]); render(); }
