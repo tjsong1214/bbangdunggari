@@ -36,16 +36,16 @@ s.before = (w) => {
 const view = makeViews(s);
 function use(st) { s.st = st; if (s.want) { const id = s.want; s.want = null; if (st.duels.some((d) => d.id === id)) setTimeout(() => window.bbdDuel(id)); } s.d = derive(st); store.set('state', JSON.stringify(st)); }
 function render() {
-  const old = app.querySelector('.scroll'), key = old?.dataset.keep, y = old?.scrollTop ?? 0, at = document.activeElement?.dataset?.in;
+  const old = app.querySelector('[data-keep]'), key = old?.dataset.keep, y = old?.scrollTop ?? 0, at = document.activeElement?.dataset?.in;
   app.innerHTML = !s.token || s.done ? view.login(iosBrowser, androidBrowser) : s.st ? view.main() : view.wait();
-  const now = app.querySelector('.scroll');
+  const now = app.querySelector('[data-keep]');
   if (now && key && now.dataset.keep === key) now.scrollTop = y;
   if (at) app.querySelector(`[data-in="${at}"]`)?.focus({ preventScroll: true });
 }
 const setDraft = (w) => { s.draft = w; store.set('draft', w && JSON.stringify(w)); };
 
 // 뒤로 가기 버튼으로 앞 화면에 돌아가게 한다.
-function open(name, data = {}) { history.pushState({ n: (history.state?.n ?? 0) + 1 }, ''); s.trail = [...(s.trail ?? []), { page: s.page, cal: s.cal }]; s.page = { name, ...data }; s.cal = null; s.msg = ''; render(); app.querySelector('.scroll')?.scrollTo(0, 0); }
+function open(name, data = {}) { history.pushState({ n: (history.state?.n ?? 0) + 1 }, ''); s.trail = [...(s.trail ?? []), { page: s.page, cal: s.cal }]; s.page = { name, ...data }; s.cal = null; s.msg = ''; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
 const back = () => { if (s.trail?.length) history.back(); else { s.page = null; render(); } };
 /** 저장한 뒤처럼 앞 화면을 곧바로 보여줘야 할 때 쓴다. */
 const leave = () => { const p = s.trail?.pop(); s.page = p?.page ?? null; s.cal = p?.cal ?? null; if (p) { s.skip = true; history.back(); } };
@@ -131,7 +131,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
-  else if (d.tab) { s.tab = d.tab; s.cal = null; s.msg = ''; s.edit = null; render(); app.querySelector('.scroll').scrollTo(0, 0); }
+  else if (d.tab) { s.tab = d.tab; s.cal = null; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
   else if (d.game) open('day', { id: d.game }); else if (d.duel) open('invite', { id: d.duel }); else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
   else if (d.turn) { s.page.i += +d.turn; render(); }
   else if (d.day) { s.cal.day = d.day; render(); } else if (d.mon) { s.cal.k += +d.mon; render(); }
