@@ -49,7 +49,7 @@ const $ = (q) => app.querySelector(q);
 /** 방금 순위가 정해진 사람만 움직인다. */
 const seatFx = (before, now, names) => { s.fx = () => now.forEach((id, k) => { if (!before.includes(id)) move($(`[data-seat="${id}"] img`), names[k], k && before.length ? (k - before.length) * 180 : 0); }); };
 /** 셋이 차례로 인사한다. 앱을 열었을 때 한 번만 한다. */
-const hello = () => { if (s.greeted || !s.st || s.page || s.tab !== 'home' || document.hidden) return; s.greeted = true; s.quiet = performance.now() + 950; app.querySelectorAll('.top .stage img').forEach((el, i) => move(el, 'hello', 80 + i * 110)); };
+const hello = () => { if (s.want || s.greeted || !s.st || s.page || s.tab !== 'home' || document.hidden) return; s.greeted = true; s.quiet = performance.now() + 950; app.querySelectorAll('.top .stage img').forEach((el, i) => move(el, 'hello', 80 + i * 110)); };
 const setDraft = (w) => { s.draft = w; store.set('draft', w && JSON.stringify(w)); };
 
 // 뒤로 가기 버튼으로 앞 화면에 돌아가게 한다.
@@ -65,12 +65,16 @@ addEventListener('popstate', () => {
   s.page = p.page; s.cal = p.cal; s.msg = ''; render();
 });
 
+let turn = 0; // 늦게 도착한 옛 기록이 방금 저장한 기록을 덮지 않게 순서를 센다
 async function load() {
+  const mine = ++turn;
   try {
     const got = await api('state'), wait = (s.quiet ?? 0) - performance.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait)); // 인사하는 동안에는 화면을 바꾸지 않는다
+    if (mine !== turn) return;
     use(got); s.offline = false; s.msg = s.page || s.busy ? s.msg : ''; }
   catch (e) {
+    if (mine !== turn) return;
     if (e.message === 'device') return logout();
     if (s.st) s.offline = e.message === 'offline'; else s.msg = say(e);
   }
@@ -80,8 +84,8 @@ function logout() { for (const k of ['token', 'state', 'draft', 'push']) store.s
 /** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
 async function write(action, data, then) {
   if (s.busy) return;
-  s.busy = true; s.msg = ''; render();
-  try { const r = await api(action, data); use(r.state); s.offline = false; s.busy = false; s.ask = null; then?.(r); }
+  s.busy = true; s.msg = ''; turn++; render();
+  try { const r = await api(action, data); turn++; use(r.state); s.offline = false; s.busy = false; s.ask = null; then?.(r); }
   catch (e) { s.busy = false; s.ask = null; if (e.message === 'device') return logout(); s.msg = say(e); }
   render();
 }
@@ -191,7 +195,7 @@ async function photos(files) {
       s.msg = `사진을 올리고 있어요 (${i + 1}/${files.length})`; render();
       const img = await createImageBitmap(f).catch(() => { throw new Error('photo'); }), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      use((await api('photo_add', { game_id: id, data: c.toDataURL('image/jpeg', .84).split(',')[1] })).state);
+      turn++; use((await api('photo_add', { game_id: id, data: c.toDataURL('image/jpeg', .84).split(',')[1] })).state);
     }
     s.msg = '';
   } catch (e) { s.msg = say(e); }
