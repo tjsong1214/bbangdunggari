@@ -6,6 +6,19 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('bbd-') && k !== BOX) await caches.delete(k);
   await self.clients.claim();
 })()));
+// 결투 알림. 아이폰에서는 앱 아이콘과 함께 보인다.
+self.addEventListener('push', (e) => {
+  let m = {}; try { m = e.data.json(); } catch { /* 내용이 없는 알림 */ }
+  e.waitUntil(self.registration.showNotification(m.title || '빵둥가리 당구장', { body: m.body || '새 소식이 있어요', tag: m.duel || 'bbd', icon: './icons/icon-192.png', data: { duel: m.duel } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const { duel } = e.notification.data || {};
+  e.waitUntil((async () => {
+    const [w] = await self.clients.matchAll({ type: 'window' });
+    if (!w) return self.clients.openWindow(duel ? `./#d=${duel}` : './');
+    await w.focus(); if (duel) w.postMessage({ duel });
+  })());
+});
 const keep = async (req, res) => { if (res.ok || res.type === 'opaque') (await caches.open(BOX)).put(req, res.clone()); return res; };
 self.addEventListener('fetch', (e) => {
   const { request: q } = e, u = new URL(q.url), own = u.origin === location.origin;

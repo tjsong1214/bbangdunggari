@@ -10,6 +10,7 @@ const store = { // 남런과 주소가 같아서 이름 앞에 bbd를 붙여 구
 };
 const invited = new URLSearchParams(location.hash.slice(1)).get('i');
 if (invited) store.set('invite', invited);
+const PUSH = API + '-push';
 const phone = window.BbdApp; // 안드로이드 앱 안에서 열렸을 때만 있다
 const androidBrowser = /Android/.test(navigator.userAgent) && !phone;
 const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, want: location.hash.match(/^#d=([0-9a-f-]{36})$/)?.[1], latest: 0, updating: '', inApp: !!phone, android: androidBrowser, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
@@ -18,9 +19,9 @@ const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.st
 
 const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 판에 9장까지예요', gone: '이미 지워진 기록이에요' };
 const say = (e) => SAY[e.message] || '잠시 문제가 생겼어요. 다시 해주세요';
-async function api(action, data = {}) {
+async function api(action, data = {}, url = API) {
   let r;
-  try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', ...(s.token ? { 'x-device-token': s.token } : {}) }, body: JSON.stringify({ action, ...data }) }); } catch { throw new Error('offline'); }
+  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(s.token ? { 'x-device-token': s.token } : {}) }, body: JSON.stringify({ action, ...data }) }); } catch { throw new Error('offline'); }
   const body = await r.json().catch(() => ({ error: 'server' }));
   if (!r.ok) throw new Error(body.error || 'server');
   return body;
@@ -65,7 +66,7 @@ async function load() {
   }
   render();
 }
-function logout() { for (const k of ['token', 'state', 'draft']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
+function logout() { for (const k of ['token', 'state', 'draft', 'push']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
 /** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
 async function write(action, data, then) {
   if (s.busy) return;
@@ -92,6 +93,20 @@ async function login() {
   s.pin = ''; s.busy = false; if (s.done || !app.querySelector('.dots')) render(); else dots();
 }
 
+// 아이폰 알림: 홈 화면에 추가한 앱에서만, 버튼을 눌렀을 때 켤 수 있다.
+const canPush = !phone && 'PushManager' in window && 'Notification' in window && !!navigator.serviceWorker && !androidBrowser && !iosBrowser;
+const pushState = () => { s.push = !canPush ? '' : Notification.permission === 'denied' ? 'no' : Notification.permission === 'granted' && store.get('push') ? 'on' : 'off'; };
+async function pushOn(ask) {
+  if (ask && await Notification.requestPermission() !== 'granted') throw new Error('push');
+  const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+  if (!sub) { const { key } = await api('key', {}, PUSH); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) }); }
+  const mark = `${s.token.slice(0, 8)} ${sub.endpoint}`;
+  if (store.get('push') !== mark) { await api('on', { sub: sub.toJSON() }, PUSH); store.set('push', mark); }
+}
+/** 알림을 켜 둔 휴대폰의 주소가 바뀌었으면 다시 등록한다. */
+const pushKeep = () => { if (canPush && s.token && Notification.permission === 'granted' && store.get('push')) pushOn(false).then(pushState).catch(() => {}); };
+const tellPush = (action, id) => api(action, { id }, PUSH).catch(() => {}); // 못 보내도 결투는 저장되어 있다
+
 const blank = (on) => ({ id: null, on, venue: '', bar: '', rank: [], beers: [] });
 /** 두 명을 고르면 남은 한 명은 저절로 정해진다. */
 const seat = (r, id) => { if (r.includes(id)) return r; const a = [...r, id]; return a.length === 2 ? [...a, s.st.members.find((m) => !a.includes(m.id)).id] : a; };
@@ -114,7 +129,7 @@ const DO = {
   remove() { const g = game(); ask('이 기록을 지울까요?', '사진까지 함께 지워지고 되돌릴 수 없어요', '지우기', () => write('game_delete', { id: g.id }, () => { if (s.draft?.id === g.id) setDraft(null); home(); s.tab = 'log'; })); },
   unphoto() { const p = game().photos[Math.min(s.page.i, game().photos.length - 1)]; ask('이 사진을 지울까요?', '되돌릴 수 없어요', '지우기', () => write('photo_delete', { id: p.id }, () => { if (!game().photos.length) leave(); })); },
   duel() { open('duel', { on: s.cal && s.cal.day > s.st.today ? s.cal.day : nextSat(), venue: s.d.games.filter((g) => g.venue).at(-1)?.venue ?? '', say: 0 }); },
-  send() { const p = s.page; write('duel_send', { on: p.on, venue: p.venue, say: s.st.guide.says[p.say] }, (r) => { s.page = { name: 'invite', id: r.id }; }); },
+  send() { const p = s.page; write('duel_send', { on: p.on, venue: p.venue, say: s.st.guide.says[p.say] }, (r) => { s.page = { name: 'invite', id: r.id }; tellPush('duel', r.id); }); },
   cancel() { const { id } = s.page; ask('결투 신청을 취소할까요?', '다시 신청할 수 있어요', '취소하기', () => write('duel_cancel', { id }, home)); },
   rules() { open('rules'); }, logout() { ask('로그아웃할까요?', '다시 쓰려면 초대 링크와 비밀번호가 필요해요', '로그아웃', async () => { try { await api('logout'); } catch { s.ask = null; s.msg = '인터넷에 연결된 뒤에 로그아웃해 주세요'; return render(); } logout(); }); },
   keep() { const e = s.edit, base = s.st.members.some((m) => m.base !== e.base[m.id]), go = () => write('settings_save', e, () => { s.edit = null; s.msg = '저장했어요'; }); if (base || e.win !== s.st.rules.win || e.lo !== s.st.rules.lo || e.hi !== s.st.rules.hi) ask('정말 바꿀까요?', '지난 기록의 다마 수가 모두 새 숫자로 다시 계산돼요', '바꾸기', go); else go(); },
@@ -124,7 +139,8 @@ const DO = {
     if (s.token) { try { await api('logout'); } catch (e) { if (e.message !== 'device') { s.msg = say(e); return render(); } } logout(); }
     location.href = `bbd://join?i=${s.invite}`;
   },
-  update() { phone.update(); }, notice() { const m = s.st.members.find((x) => x.id === s.st.me.id); phone.tryNotice(m.art, m.nick, '결투 신청!', `이렇게 보여요. ${s.st.guide.says[0]}`); },
+  update() { phone.update(); }, async pushon() { if (s.busy) return; s.busy = true; try { await pushOn(true); s.msg = '알림을 켰어요'; } catch (e) { s.msg = e.message === 'push' ? '알림이 허용되지 않았어요. 휴대폰 설정에서 빵둥가리 알림을 켜주세요' : say(e); } s.busy = false; pushState(); render(); },
+  async notice() { if (!phone) { s.msg = '보내고 있어요'; render(); try { s.msg = (await api('test', {}, PUSH)).sent ? '보냈어요. 잠시 뒤에 떠요' : '알림이 꺼져 있어요. 아래에서 다시 켜주세요'; if (s.msg.startsWith('알림이')) { store.set('push', null); pushState(); } } catch (e) { s.msg = say(e); } return render(); } const m = s.st.members.find((x) => x.id === s.st.me.id); phone.tryNotice(m.art, m.nick, '결투 신청!', `이렇게 보여요. ${s.st.guide.says[0]}`); },
   yes() { s.ask?.run(); }, no() { if (!s.busy) { s.ask = null; render(); } },
 };
 app.addEventListener('click', (e) => {
@@ -144,7 +160,7 @@ app.addEventListener('click', (e) => {
     render();
   } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
   else if (d.say) { s.page.say = +d.say; render(); }
-  else if (d.answer) write('duel_reply', { id: s.page.id, yes: d.answer === '1' });
+  else if (d.answer) { const { id } = s.page; write('duel_reply', { id, yes: d.answer === '1' }, () => tellPush('reply', id)); }
   else if (d.who) { s.guide.id = +d.who; render(); } else if (d.pose) { s.guide.pose = +d.pose; render(); }
   else if (d.name) { s.who = s.names.find((n) => n.id === +d.name); s.pin = ''; s.msg = ''; render(); }
   else if (d.key && !s.busy) { s.pin = d.key === '지움' ? s.pin.slice(0, -1) : (s.pin + d.key).slice(0, 6); s.msg = ''; if (s.pin.length === 6) login(); else dots(); }
@@ -190,6 +206,8 @@ async function checkVersion() {
 }
 document.addEventListener('visibilitychange', checkVersion); setInterval(checkVersion, 60000);
 
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.duel) window.bbdDuel(e.data.duel); });
+pushState();
 // 안드로이드 앱이 부르는 것들
 window.bbdDuel = (id) => { if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) open('invite', { id }); else { s.want = id; load(); } };
 window.bbdLatest = (n) => { s.latest = n; if (idle() && !s.page) render(); };
@@ -204,5 +222,5 @@ const saved = s.token && store.json('state');
 if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); s.guide.id = saved.me.id; }
 render();
 tellApp();
-if (s.token) load(); else loadNames();
+if (s.token) { load(); pushKeep(); } else loadNames();
 checkVersion();

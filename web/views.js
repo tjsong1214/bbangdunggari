@@ -32,7 +32,7 @@ export function makeViews(s) {
 
   // 앱 새 버전 안내와, 브라우저로 쓰는 안드로이드의 설치 안내
   const upd = (act, h, p, b) => `<button class="upd" data-do="${act}"><span><span class="j">${h}</span><small role="status">${esc(p)}</small></span><b class="j">${b}</b></button>`;
-  const news = () => (s.android ? upd('install', '앱으로 쓰기', '설치하면 결투 알림을 받을 수 있어요', '설치') : s.inApp && s.latest > window.BbdApp.version() ? upd('update', '새 앱이 나왔어요', s.updating || '누르면 바로 업데이트할 수 있어요', '업데이트') : '');
+  const news = () => (s.android ? upd('install', '앱으로 쓰기', '설치하면 결투 알림을 받을 수 있어요', '설치') : s.push === 'off' ? upd('pushon', '결투 알림 켜기', s.msg || '신청이 오면 바로 알려줘요', '켜기') : s.inApp && s.latest > window.BbdApp.version() ? upd('update', '새 앱이 나왔어요', s.updating || '누르면 바로 업데이트할 수 있어요', '업데이트') : '');
   const steps = () => `<ol class="steps"><li><b>1. 설치 파일 받기</b><span>받은 파일을 누르고, 처음이면 이 출처 허용을 켠 뒤 설치해 주세요. ‘알 수 없는 앱’이라는 안내는 스토어를 거치지 않아서 나와요</span></li></ol><a class="btn" style="margin-top:10px" href="${APK}">설치 파일 받기</a><ol class="steps" style="margin-top:22px"><li><b>2. 설치가 끝나면 앱에서 시작하기</b><span>이름과 비밀번호를 한 번만 넣으면 돼요</span></li></ol><p class="msg" role="alert">${esc(s.msg)}</p><button class="btn sky" data-do="move">앱에서 시작하기</button>`;
   const install = () => page(`<header class="top">${back()}<div style="padding-bottom:20px">${ttl('앱으로 쓰기', '두 단계면 돼요')}</div></header>`, steps());
   // 홈
@@ -170,7 +170,7 @@ ${table('맥주 빨리 먹기', `${d.rounds}라운드`, '다마 합계', d.byBee
     const e = s.edit ?? s.newEdit(), same = JSON.stringify(e) === JSON.stringify(s.newEdit());
     const num = (label, key, v, unit = '개') => `<div class="row"><span>${label}</span>${admin() ? step(key, v + unit) : `<span class="j" style="font-size:19px">${v}${unit}</span>`}</div>`;
     return tabbed(`<header class="top">${brand()}<div style="padding:10px 0 20px">${ttl('설정', admin() ? '숫자는 나만 바꿀 수 있어요' : '숫자는 관리자가 바꿔요')}</div></header>`,
-      `<h2 style="font-size:18px;margin-bottom:10px">처음 시작한 다마 수</h2>${all().map((m) => num(`${face(m)}${esc(m.nick)}`, `base${m.id}`, e.base[m.id])).join('')}${admin() ? '<p class="nt" style="font-size:14px;line-height:21px">바꾸면 지난 기록의 다마 수도 함께 달라져요. 저장하기 전에 한 번 더 물어볼게요</p>' : ''}<div class="sec"><h2>규칙</h2></div>${num('이기고 질 때', 'win', e.win)}${num('맥주 1등과 꼴등', 'beer', e.beer)}${num('가장 적게', 'lo', e.lo)}${num('가장 많이', 'hi', e.hi)}${link('우리 룰 보기', '', 'rules')}${s.inApp ? link('결투 알림 시험해 보기', '', 'notice') : ''}
+      `<h2 style="font-size:18px;margin-bottom:10px">처음 시작한 다마 수</h2>${all().map((m) => num(`${face(m)}${esc(m.nick)}`, `base${m.id}`, e.base[m.id])).join('')}${admin() ? '<p class="nt" style="font-size:14px;line-height:21px">바꾸면 지난 기록의 다마 수도 함께 달라져요. 저장하기 전에 한 번 더 물어볼게요</p>' : ''}<div class="sec"><h2>규칙</h2></div>${num('이기고 질 때', 'win', e.win)}${num('맥주 1등과 꼴등', 'beer', e.beer)}${num('가장 적게', 'lo', e.lo)}${num('가장 많이', 'hi', e.hi)}${link('우리 룰 보기', '', 'rules')}${s.inApp || s.push === 'on' ? link('결투 알림 시험해 보기', '', 'notice') : s.push === 'off' ? link('결투 알림 켜기', '', 'pushon') : ''}${s.push === 'no' ? '<p class="nt">알림이 꺼져 있어요. 휴대폰 설정 → 알림 → 빵둥가리에서 켜주세요</p>' : ''}${s.push && !admin() ? `<p class="msg" role="status">${esc(s.msg)}</p>` : ''}
 ${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" data-do="keep"${same || s.busy ? ' disabled' : ''}>저장하기</button><div class="sec"><h2>기록 보관</h2></div>${link('기록 내려받기', '', 'export')}` : ''}<div class="c" style="margin-top:14px"><button class="tb soft" data-do="logout">이 휴대폰에서 로그아웃</button></div>`);
   }
   function rules() {
