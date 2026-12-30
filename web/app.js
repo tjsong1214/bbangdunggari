@@ -1,4 +1,5 @@
 import { derive, iso, parse } from './calc.js';
+import { confetti, move } from './motion.js';
 import { TAB_IDS, makeViews } from './views.js';
 
 const API = 'https://tvipnuqykhlqhzkijhfo.supabase.co/functions/v1/bbd';
@@ -42,7 +43,13 @@ function render() {
   const now = app.querySelector('[data-keep]');
   if (now && key && now.dataset.keep === key) now.scrollTop = y;
   if (at) app.querySelector(`[data-in="${at}"]`)?.focus({ preventScroll: true });
+  if (s.fx) { const run = s.fx; s.fx = null; run(); } // 이번에 그린 화면에서 한 번만 움직인다
 }
+const $ = (q) => app.querySelector(q);
+/** 방금 순위가 정해진 사람만 움직인다. */
+const seatFx = (before, now, names) => { s.fx = () => now.forEach((id, k) => { if (!before.includes(id)) move($(`[data-seat="${id}"] img`), names[k], k && before.length ? (k - before.length) * 180 : 0); }); };
+/** 셋이 차례로 인사한다. 앱을 열었을 때 한 번만 한다. */
+const hello = () => { if (s.greeted || !s.st || s.page || s.tab !== 'home' || document.hidden) return; s.greeted = true; s.quiet = performance.now() + 950; app.querySelectorAll('.top .stage img').forEach((el, i) => move(el, 'hello', 80 + i * 110)); };
 const setDraft = (w) => { s.draft = w; store.set('draft', w && JSON.stringify(w)); };
 
 // 뒤로 가기 버튼으로 앞 화면에 돌아가게 한다.
@@ -59,7 +66,10 @@ addEventListener('popstate', () => {
 });
 
 async function load() {
-  try { use(await api('state')); s.offline = false; s.msg = s.page || s.busy ? s.msg : ''; }
+  try {
+    const got = await api('state'), wait = (s.quiet ?? 0) - performance.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait)); // 인사하는 동안에는 화면을 바꾸지 않는다
+    use(got); s.offline = false; s.msg = s.page || s.busy ? s.msg : ''; }
   catch (e) {
     if (e.message === 'device') return logout();
     if (s.st) s.offline = e.message === 'offline'; else s.msg = say(e);
@@ -116,7 +126,7 @@ const ask = (title, text, yes, run) => { s.ask = { title, text, yes, run }; rend
 const game = () => s.d.games.find((g) => g.id === s.page.id);
 
 const DO = {
-  back, done: home, retry: load, names: loadNames, start() { s.done = false; render(); }, rename() { s.who = null; s.pin = ''; s.msg = ''; render(); },
+  back, done: home, retry: load, names: loadNames, start() { s.done = false; s.fx = hello; render(); }, rename() { s.who = null; s.pin = ''; s.msg = ''; render(); },
   join() { const c = app.querySelector('#invite').value.trim().match(/#i=([\w-]{8,64})$/); if (!c) { app.querySelector('.msg').textContent = '받은 링크 전체를 붙여 넣어주세요'; return; } s.invite = c[1]; store.set('invite', s.invite); loadNames(); },
   async copy() { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#i=${s.invite}`); s.copied = true; s.msg = ''; } catch { s.msg = '복사하지 못했어요. 받은 링크를 길게 눌러 복사해 주세요'; } render(); },
   cal() { const t = s.st.today; s.cal = { k: +t.slice(0, 4) * 12 + +t.slice(5, 7) - 1, day: t }; render(); }, shut() { s.cal = null; render(); },
@@ -125,11 +135,11 @@ const DO = {
   again() { if (s.page.name === 'beer') s.page.rank = []; else setDraft({ ...s.draft, rank: [] }); render(); },
   beer() { open('beer', { rank: [], cans: 1 }); },
   addbeer() { setDraft({ ...s.draft, beers: [...s.draft.beers, { rank: s.page.rank, cans: s.page.cans }] }); back(); },
-  save() { const w = s.draft; write('game_save', { game: w }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; } }); },
+  save() { const w = s.draft; write('game_save', { game: w }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; s.fx = () => { move($('.stage img'), 'land'); confetti($('.top')); app.querySelectorAll('.count b').forEach((el, i) => move(el, 'tick', 1300 + i * 160)); }; } }); },
   remove() { const g = game(); ask('이 기록을 지울까요?', '사진까지 함께 지워지고 되돌릴 수 없어요', '지우기', () => write('game_delete', { id: g.id }, () => { if (s.draft?.id === g.id) setDraft(null); home(); s.tab = 'log'; })); },
   unphoto() { const p = game().photos[Math.min(s.page.i, game().photos.length - 1)]; ask('이 사진을 지울까요?', '되돌릴 수 없어요', '지우기', () => write('photo_delete', { id: p.id }, () => { if (!game().photos.length) leave(); })); },
   duel() { open('duel', { on: s.cal && s.cal.day > s.st.today ? s.cal.day : nextSat(), venue: s.d.games.filter((g) => g.venue).at(-1)?.venue ?? '', say: 0 }); },
-  send() { const p = s.page; write('duel_send', { on: p.on, venue: p.venue, say: s.st.guide.says[p.say] }, (r) => { s.page = { name: 'invite', id: r.id }; tellPush('duel', r.id); }); },
+  send() { const p = s.page; write('duel_send', { on: p.on, venue: p.venue, say: s.st.guide.says[p.say] }, (r) => { s.page = { name: 'invite', id: r.id }; s.fx = () => move($('.stage img'), 'dare', 150); tellPush('duel', r.id); }); },
   cancel() { const { id } = s.page; ask('결투 신청을 취소할까요?', '다시 신청할 수 있어요', '취소하기', () => write('duel_cancel', { id }, home)); },
   rules() { open('rules'); }, logout() { ask('로그아웃할까요?', '다시 쓰려면 초대 링크와 비밀번호가 필요해요', '로그아웃', async () => { try { await api('logout'); } catch { s.ask = null; s.msg = '인터넷에 연결된 뒤에 로그아웃해 주세요'; return render(); } logout(); }); },
   keep() { const e = s.edit, base = s.st.members.some((m) => m.base !== e.base[m.id]), go = () => write('settings_save', e, () => { s.edit = null; s.msg = '저장했어요'; }); if (base || e.win !== s.st.rules.win || e.lo !== s.st.rules.lo || e.hi !== s.st.rules.hi) ask('정말 바꿀까요?', '지난 기록의 다마 수가 모두 새 숫자로 다시 계산돼요', '바꾸기', go); else go(); },
@@ -144,14 +154,16 @@ const DO = {
   yes() { s.ask?.run(); }, no() { if (!s.busy) { s.ask = null; render(); } },
 };
 app.addEventListener('click', (e) => {
+  // 홈과 빵둥갈의 캐릭터를 톡 건드리면 반긴다
+  if (e.target.matches('.tabbed .stage img')) return move(e.target, 'joy');
   const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
   else if (d.tab) { s.tab = d.tab; s.cal = null; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
-  else if (d.game) open('day', { id: d.game }); else if (d.duel) open('invite', { id: d.duel }); else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
+  else if (d.game) open('day', { id: d.game }); else if (d.duel) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id: d.duel }); } else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
   else if (d.turn) { s.page.i += +d.turn; render(); }
   else if (d.day) { s.cal.day = d.day; render(); } else if (d.mon) { s.cal.k += +d.mon; render(); }
-  else if (d.seat) { const id = +d.seat; if (s.page.name === 'beer') s.page.rank = seat(s.page.rank, id); else setDraft({ ...s.draft, rank: seat(s.draft.rank, id) }); render(); }
+  else if (d.seat) { const id = +d.seat; const beer = s.page.name === 'beer', old = beer ? s.page.rank : s.draft.rank, now = seat(old, id); if (beer) s.page.rank = now; else setDraft({ ...s.draft, rank: now }); seatFx(old, now, beer ? ['sip', 'sip', 'sip'] : ['joy', 'nod', 'slump']); render(); }
   else if (d.unbeer) { setDraft({ ...s.draft, beers: s.draft.beers.filter((_, i) => i !== +d.unbeer) }); render(); }
   else if (d.step) {
     const [k, n] = d.step.split(':'), move = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v + +n));
@@ -160,8 +172,8 @@ app.addEventListener('click', (e) => {
     render();
   } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
   else if (d.say) { s.page.say = +d.say; render(); }
-  else if (d.answer) { const { id } = s.page; write('duel_reply', { id, yes: d.answer === '1' }, () => tellPush('reply', id)); }
-  else if (d.who) { s.guide.id = +d.who; render(); } else if (d.pose) { s.guide.pose = +d.pose; render(); }
+  else if (d.answer) { const { id } = s.page; write('duel_reply', { id, yes: d.answer === '1' }, () => { if (d.answer === '1') s.fx = () => move($('.stage img'), 'joy'); tellPush('reply', id); }); }
+  else if (d.who) { s.guide.id = +d.who; s.fx = () => move($('.stage img'), 'hello'); render(); } else if (d.pose) { s.guide.pose = +d.pose; s.fx = () => move($('.stage img'), ['nod', 'joy', 'nod', 'slump', 'sip'][s.guide.pose]); render(); }
   else if (d.name) { s.who = s.names.find((n) => n.id === +d.name); s.pin = ''; s.msg = ''; render(); }
   else if (d.key && !s.busy) { s.pin = d.key === '지움' ? s.pin.slice(0, -1) : (s.pin + d.key).slice(0, 6); s.msg = ''; if (s.pin.length === 6) login(); else dots(); }
 });
@@ -209,7 +221,7 @@ document.addEventListener('visibilitychange', checkVersion); setInterval(checkVe
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.duel) window.bbdDuel(e.data.duel); });
 pushState();
 // 안드로이드 앱이 부르는 것들
-window.bbdDuel = (id) => { if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) open('invite', { id }); else { s.want = id; load(); } };
+window.bbdDuel = (id) => { if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id }); } else { s.want = id; load(); } };
 window.bbdLatest = (n) => { s.latest = n; if (idle() && !s.page) render(); };
 window.bbdUpdate = (text) => { s.updating = text; if (idle() && !s.page) render(); };
 let looked = 0;
@@ -222,5 +234,5 @@ const saved = s.token && store.json('state');
 if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); s.guide.id = saved.me.id; }
 render();
 tellApp();
-if (s.token) { load(); pushKeep(); } else loadNames();
+if (s.token) { hello(); load().then(hello); pushKeep(); } else loadNames();
 checkVersion();

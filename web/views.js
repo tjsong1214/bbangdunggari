@@ -122,7 +122,7 @@ ${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
   function result() {
     const g = s.d.games.find((x) => x.id === s.page.id); if (!g) return '';
     const w = M(g.rank[0]);
-    return page(`<header class="top"><div class="c" style="padding-top:44px"><p class="soft" style="font-size:15px">${full(g.on)}</p><h1 style="font-size:38px;line-height:48px">${esc(w.nick)} 1등!</h1></div>${stage(318, fig(w, 'win', 195, 320), 130)}</header>`,
+    return page(`<header class="top"><div class="c" style="padding-top:44px"><p class="soft" style="font-size:15px">${full(g.on)}</p><h1 style="font-size:38px;line-height:48px">${esc(w.nick)} 1등!</h1></div><div class="cheer">${stage(318, fig(w, 'win', 195, 320), 130)}</div></header>`,
       `<p class="soft c" style="font-size:14px">다음 당구 다마 수</p><div class="three" style="margin-top:4px">${all().map((m) => { const c = g.next[m.id] - g.start[m.id]; return `<div class="count"><div class="j" style="font-size:40px;line-height:46px">${g.next[m.id]}<small>개</small></div><p style="font-size:15px">${esc(m.nick)}${c ? ` <b class="acc">${signed(c)}</b>` : ''}</p></div>`; }).join('')}</div><p class="c" style="margin-top:16px;padding:15px 0;border-top:1px solid var(--line)">게임비는 ${nick(g.rank[1])}, 2차는 ${nick(g.rank[2])}</p><button class="btn" data-do="done">확인</button>`);
   }
 

@@ -59,6 +59,8 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 .last .three { margin-top: 16px; } .last .three > div { min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .pic { display: flex; align-items: flex-end; justify-content: center; height: calc(var(--u) * 116); } .pic img { flex: none; margin: 0 -20px; width: calc(var(--u) * var(--s)); height: calc(var(--u) * var(--s)); transform-origin: 50% 95%; }
 .who { font-size: 16px; line-height: 21px; } .mv { display: flex; align-items: center; justify-content: center; gap: 4px; height: 32px; } .mv b { font-size: 25px; font-weight: 400; } .mv b small { font-size: 14px; } .mv i { font-style: normal; font-size: 17px; color: var(--soft); } .last small.role { font-size: 13px; line-height: 18px; color: var(--soft); }
+.bit { position: absolute !important; top: 0; z-index: 1; width: 6px; height: 11px; border-radius: 2px; pointer-events: none; }
+.cheer img { transform-origin: 50% 95%; animation: hop 2.4s ease-in-out 1.7s infinite; } .count b { display: inline-block; }
 .hop { animation: hop 1.5s ease-in-out infinite; } .sag { animation: sag 3s ease-in-out infinite; }
 @keyframes hop { 0%, 60%, 100% { transform: none; } 15% { transform: translateY(-10px) rotate(-3deg); } 30% { transform: none; } 42% { transform: translateY(-6px) rotate(3deg); } }
 @keyframes sag { 0%, 100% { transform: none; } 50% { transform: scaleY(.95) rotate(2deg); } }
