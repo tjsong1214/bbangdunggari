@@ -29,7 +29,7 @@ jobs:
             TASK=assembleRelease; OUT=release/app-release.apk
             echo "::notice::정식 서명으로 제작"
           else
-            echo "::notice::서명 키가 없어 확인용으로만 제작"
+            echo "::notice::서명 키(BBD_SIGNING)가 없어 확인용으로만 제작"
           fi
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
