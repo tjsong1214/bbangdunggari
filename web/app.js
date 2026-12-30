@@ -1,0 +1,182 @@
+import { derive, iso, parse } from './calc.js';
+import { TAB_IDS, makeViews } from './views.js';
+
+const API = 'https://tvipnuqykhlqhzkijhfo.supabase.co/functions/v1/bbd';
+const app = document.getElementById('app');
+const store = { // 남런과 주소가 같아서 이름 앞에 bbd를 붙여 구분한다.
+  get(k) { try { return localStorage.getItem('bbd.' + k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem('bbd.' + k) : localStorage.setItem('bbd.' + k, v); } catch { /* 저장이 막힌 브라우저 */ } },
+  json(k) { try { return JSON.parse(this.get(k)); } catch { return null; } },
+};
+const invited = new URLSearchParams(location.hash.slice(1)).get('i');
+if (invited) store.set('invite', invited);
+const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
+const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+
+const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 판에 9장까지예요', gone: '이미 지워진 기록이에요' };
+const say = (e) => SAY[e.message] || '잠시 문제가 생겼어요. 다시 해주세요';
+async function api(action, data = {}) {
+  let r;
+  try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', ...(s.token ? { 'x-device-token': s.token } : {}) }, body: JSON.stringify({ action, ...data }) }); } catch { throw new Error('offline'); }
+  const body = await r.json().catch(() => ({ error: 'server' }));
+  if (!r.ok) throw new Error(body.error || 'server');
+  return body;
+}
+
+s.newEdit = () => ({ base: Object.fromEntries(s.st.members.map((m) => [m.id, m.base])), ...s.st.rules });
+/** 이 판을 치기 전의 다마 수. 지난 날짜를 적거나 고칠 때는 그 앞까지만 계산한다. */
+s.before = (w) => {
+  const old = s.st.games.find((g) => g.id === w.id);
+  const games = s.st.games.filter((g) => g.id !== w.id && (g.on < w.on || (g.on === w.on && (!old || old.on !== w.on || g.seq < old.seq))));
+  return derive({ ...s.st, games }).now;
+};
+const view = makeViews(s);
+function use(st) { s.st = st; s.d = derive(st); store.set('state', JSON.stringify(st)); }
+function render() {
+  const old = app.querySelector('.scroll'), key = old?.dataset.keep, y = old?.scrollTop ?? 0, at = document.activeElement?.dataset?.in;
+  app.innerHTML = !s.token || s.done ? view.login(iosBrowser) : s.st ? view.main() : view.wait();
+  const now = app.querySelector('.scroll');
+  if (now && key && now.dataset.keep === key) now.scrollTop = y;
+  if (at) app.querySelector(`[data-in="${at}"]`)?.focus({ preventScroll: true });
+}
+const setDraft = (w) => { s.draft = w; store.set('draft', w && JSON.stringify(w)); };
+
+// 뒤로 가기 버튼으로 앞 화면에 돌아가게 한다.
+function open(name, data = {}) { history.pushState({ n: (history.state?.n ?? 0) + 1 }, ''); s.trail = [...(s.trail ?? []), { page: s.page, cal: s.cal }]; s.page = { name, ...data }; s.cal = null; s.msg = ''; render(); app.querySelector('.scroll')?.scrollTo(0, 0); }
+const back = () => { if (s.trail?.length) history.back(); else { s.page = null; render(); } };
+/** 저장한 뒤처럼 앞 화면을 곧바로 보여줘야 할 때 쓴다. */
+const leave = () => { const p = s.trail?.pop(); s.page = p?.page ?? null; s.cal = p?.cal ?? null; if (p) { s.skip = true; history.back(); } };
+function home() { const n = s.trail?.length ?? 0; s.trail = []; s.page = null; s.cal = null; s.tab = 'home'; s.msg = ''; if (n) { s.skip = true; history.go(-n); } render(); }
+addEventListener('popstate', () => {
+  if (s.skip) { s.skip = false; return; }
+  if (s.ask) s.ask = null;
+  const p = s.trail?.pop(); if (!p) return;
+  s.page = p.page; s.cal = p.cal; s.msg = ''; render();
+});
+
+async function load() {
+  try { use(await api('state')); s.offline = false; s.msg = s.page || s.busy ? s.msg : ''; }
+  catch (e) {
+    if (e.message === 'device') return logout();
+    if (s.st) s.offline = e.message === 'offline'; else s.msg = say(e);
+  }
+  render();
+}
+function logout() { for (const k of ['token', 'state', 'draft']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); return loadNames(); }
+/** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
+async function write(action, data, then) {
+  if (s.busy) return;
+  s.busy = true; s.msg = ''; render();
+  try { const r = await api(action, data); use(r.state); s.offline = false; s.busy = false; s.ask = null; then?.(r); }
+  catch (e) { s.busy = false; s.ask = null; if (e.message === 'device') return logout(); s.msg = say(e); }
+  render();
+}
+async function loadNames() {
+  if (!s.invite || iosBrowser) return render();
+  s.msg = ''; render();
+  try { s.names = (await api('names', { invite: s.invite })).members; } catch (e) { if (e.message === 'invite') { store.set('invite', null); s.invite = null; } s.msg = say(e); }
+  render();
+}
+async function login() {
+  s.busy = true; s.msg = '확인하고 있어요'; render();
+  try { const { token } = await api('login', { invite: s.invite, member_id: s.who.id, pin: s.pin }); s.token = token; store.set('token', token); s.done = true; s.msg = ''; load(); } catch (e) { s.msg = say(e); }
+  s.pin = ''; s.busy = false; render();
+}
+
+const blank = (on) => ({ id: null, on, venue: '', bar: '', rank: [], beers: [] });
+/** 두 명을 고르면 남은 한 명은 저절로 정해진다. */
+const seat = (r, id) => { if (r.includes(id)) return r; const a = [...r, id]; return a.length === 2 ? [...a, s.st.members.find((m) => !a.includes(m.id)).id] : a; };
+const nextSat = () => { const t = parse(s.st.today), w = new Date(t).getUTCDay(); return iso(t + ((6 - w) || 7) * 864e5); };
+const LIMIT = { win: [0, 5], beer: [0, 5], lo: [1, 30], hi: [31, 99] };
+const ask = (title, text, yes, run) => { s.ask = { title, text, yes, run }; render(); };
+const game = () => s.d.games.find((g) => g.id === s.page.id);
+
+const DO = {
+  back, done: home, retry: load, names: loadNames, start() { s.done = false; render(); }, rename() { s.who = null; s.pin = ''; s.msg = ''; render(); },
+  join() { const c = app.querySelector('#invite').value.trim().match(/#i=([\w-]{8,64})$/); if (!c) { app.querySelector('.msg').textContent = '받은 링크 전체를 붙여 넣어주세요'; return; } s.invite = c[1]; store.set('invite', s.invite); loadNames(); },
+  async copy() { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#i=${s.invite}`); s.copied = true; s.msg = ''; } catch { s.msg = '복사하지 못했어요. 받은 링크를 길게 눌러 복사해 주세요'; } render(); },
+  cal() { const t = s.st.today; s.cal = { k: +t.slice(0, 4) * 12 + +t.slice(5, 7) - 1, day: t }; render(); }, shut() { s.cal = null; render(); },
+  record() { const on = s.cal?.day ?? s.st.today; if (!s.draft || s.draft.id || (s.cal && s.draft.on !== on && !s.draft.rank.length && !s.draft.beers.length)) setDraft(blank(on)); open('record'); },
+  edit() { const { id, on, venue, bar, rank, beers } = game(), go = () => { setDraft({ id, on, venue, bar, rank: [...rank], beers: beers.map((b) => ({ rank: [...b.rank], cans: b.cans })) }); s.ask = null; open('record'); }; if (s.draft && !s.draft.id && (s.draft.rank.length || s.draft.beers.length)) ask('쓰던 기록이 있어요', '고치기 시작하면 아직 저장하지 않은 기록은 사라져요', '그래도 고치기', go); else go(); },
+  again() { if (s.page.name === 'beer') s.page.rank = []; else setDraft({ ...s.draft, rank: [] }); render(); },
+  beer() { open('beer', { rank: [], cans: 1 }); },
+  addbeer() { setDraft({ ...s.draft, beers: [...s.draft.beers, { rank: s.page.rank, cans: s.page.cans }] }); back(); },
+  save() { const w = s.draft; write('game_save', { game: w }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; } }); },
+  remove() { const g = game(); ask('이 기록을 지울까요?', '사진까지 함께 지워지고 되돌릴 수 없어요', '지우기', () => write('game_delete', { id: g.id }, () => { if (s.draft?.id === g.id) setDraft(null); home(); s.tab = 'log'; })); },
+  unphoto() { const p = game().photos[Math.min(s.page.i, game().photos.length - 1)]; ask('이 사진을 지울까요?', '되돌릴 수 없어요', '지우기', () => write('photo_delete', { id: p.id }, () => { if (!game().photos.length) leave(); })); },
+  duel() { open('duel', { on: s.cal && s.cal.day > s.st.today ? s.cal.day : nextSat(), venue: s.d.games.filter((g) => g.venue).at(-1)?.venue ?? '', say: 0 }); },
+  send() { const p = s.page; write('duel_send', { on: p.on, venue: p.venue, say: s.st.guide.says[p.say] }, (r) => { s.page = { name: 'invite', id: r.id }; }); },
+  cancel() { const { id } = s.page; ask('결투 신청을 취소할까요?', '다시 신청할 수 있어요', '취소하기', () => write('duel_cancel', { id }, home)); },
+  rules() { open('rules'); }, logout() { ask('로그아웃할까요?', '다시 쓰려면 초대 링크와 비밀번호가 필요해요', '로그아웃', async () => { try { await api('logout'); } catch { s.ask = null; s.msg = '인터넷에 연결된 뒤에 로그아웃해 주세요'; return render(); } logout(); }); },
+  keep() { const e = s.edit, base = s.st.members.some((m) => m.base !== e.base[m.id]), go = () => write('settings_save', e, () => { s.edit = null; s.msg = '저장했어요'; }); if (base || e.win !== s.st.rules.win || e.lo !== s.st.rules.lo || e.hi !== s.st.rules.hi) ask('정말 바꿀까요?', '지난 기록의 다마 수가 모두 새 숫자로 다시 계산돼요', '바꾸기', go); else go(); },
+  export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...s.st, games: s.st.games.map((g) => ({ ...g, photos: g.photos.length })) }, null, 1)], { type: 'application/json' })); a.download = `빵둥가리-기록-${s.st.today}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  yes() { s.ask?.run(); }, no() { if (!s.busy) { s.ask = null; render(); } },
+};
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
+  const d = b.dataset;
+  if (d.do) DO[d.do]();
+  else if (d.tab) { s.tab = d.tab; s.cal = null; s.msg = ''; s.edit = null; render(); app.querySelector('.scroll').scrollTo(0, 0); }
+  else if (d.game) open('day', { id: d.game }); else if (d.duel) open('invite', { id: d.duel }); else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
+  else if (d.turn) { s.page.i += +d.turn; render(); }
+  else if (d.day) { s.cal.day = d.day; render(); } else if (d.mon) { s.cal.k += +d.mon; render(); }
+  else if (d.seat) { const id = +d.seat; if (s.page.name === 'beer') s.page.rank = seat(s.page.rank, id); else setDraft({ ...s.draft, rank: seat(s.draft.rank, id) }); render(); }
+  else if (d.unbeer) { setDraft({ ...s.draft, beers: s.draft.beers.filter((_, i) => i !== +d.unbeer) }); render(); }
+  else if (d.step) {
+    const [k, n] = d.step.split(':'), move = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v + +n));
+    if (k === 'cans') s.page.cans = move(s.page.cans, [1, 9]);
+    else { s.edit ??= s.newEdit(); s.msg = ''; if (k.startsWith('base')) s.edit.base[k.slice(4)] = move(s.edit.base[k.slice(4)], [1, 60]); else s.edit[k] = move(s.edit[k], LIMIT[k]); }
+    render();
+  } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
+  else if (d.say) { s.page.say = +d.say; render(); }
+  else if (d.answer) write('duel_reply', { id: s.page.id, yes: d.answer === '1' });
+  else if (d.who) { s.guide.id = +d.who; render(); } else if (d.pose) { s.guide.pose = +d.pose; render(); }
+  else if (d.name) { s.who = s.names.find((n) => n.id === +d.name); s.pin = ''; s.msg = ''; render(); }
+  else if (d.key && !s.busy) { s.pin = d.key === '지움' ? s.pin.slice(0, -1) : (s.pin + d.key).slice(0, 6); s.msg = ''; if (s.pin.length === 6) login(); else render(); }
+});
+app.addEventListener('input', ({ target: t }) => { const k = t.dataset.in; if (!k || k === 'on') return; if (s.page.name === 'record') setDraft({ ...s.draft, [k]: t.value }); else s.page[k] = t.value; });
+app.addEventListener('change', ({ target: t }) => {
+  if (t.dataset.in === 'on') { if (t.value && t.value <= s.st.today) setDraft({ ...s.draft, on: t.value }); render(); }
+  else if ('file' in t.dataset) photos([...t.files]);
+});
+/** 사진을 긴 쪽 1600으로 줄여 올린다. 다시 그리면서 찍은 위치 같은 숨은 정보도 사라진다. */
+async function photos(files) {
+  const { id } = s.page; if (!files.length || s.busy) return;
+  s.busy = true;
+  try {
+    for (const [i, f] of files.entries()) {
+      s.msg = `사진을 올리고 있어요 (${i + 1}/${files.length})`; render();
+      const img = await createImageBitmap(f).catch(() => { throw new Error('photo'); }), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      use((await api('photo_add', { game_id: id, data: c.toDataURL('image/jpeg', .84).split(',')[1] })).state);
+    }
+    s.msg = '';
+  } catch (e) { s.msg = say(e); }
+  s.busy = false; render();
+}
+
+// 옆으로 밀어 탭 이동
+let swipe = null;
+app.addEventListener('touchstart', (e) => { const t = e.touches[0]; swipe = e.touches.length === 1 && s.st && !s.page && !s.cal && !s.ask && !s.done && t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null; }, { passive: true });
+app.addEventListener('touchend', (e) => {
+  const f = swipe, t = e.changedTouches[0]; swipe = null; if (!f) return;
+  const dx = t.clientX - f.x; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(t.clientY - f.y) * 2 || e.timeStamp - f.at > 700) return;
+  const next = TAB_IDS[TAB_IDS.indexOf(s.tab) - Math.sign(dx)]; if (next) app.querySelector(`[data-tab="${next}"]`).click();
+});
+
+const idle = () => s.token && !s.done && !s.busy && !document.hidden && !s.edit && !s.ask && !(s.page && ['record', 'beer', 'duel'].includes(s.page.name));
+const refresh = () => { if (idle()) load(); };
+document.addEventListener('visibilitychange', refresh); addEventListener('online', refresh); addEventListener('offline', () => { if (s.st) { s.offline = true; if (idle()) render(); } }); setInterval(refresh, 120000);
+addEventListener('hashchange', () => { if (!s.token) location.reload(); });
+const version = document.querySelector('meta[name=version]').content;
+async function checkVersion() {
+  if (version === 'dev' || !idle() || s.page) return;
+  try { const now = (await (await fetch('./version.json', { cache: 'no-store' })).json()).version; if (now === version || sessionStorage.getItem('bbd.reload') === now) return; sessionStorage.setItem('bbd.reload', now); location.reload(); } catch { /* 다음에 다시 확인한다 */ }
+}
+document.addEventListener('visibilitychange', checkVersion); setInterval(checkVersion, 60000);
+navigator.serviceWorker?.register('./sw.js').catch(() => {});
+
+const saved = s.token && store.json('state');
+if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); s.guide.id = saved.me.id; }
+render();
+if (s.token) { load(); checkVersion(); } else loadNames();

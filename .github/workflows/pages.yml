@@ -1,0 +1,29 @@
+name: 앱 화면 게시
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: 파일 주소에 버전 붙이기
+        run: |
+          V="${GITHUB_SHA::10}"
+          sed -i -E "s#(from |import\()'\./([a-z]+)\.js'#\1'./\2.js?v=$V'#g" web/*.js
+          sed -i -E "s#(\./(app\.js|style\.css))\"#\1?v=$V\"#g; s#name=\"version\" content=\"dev\"#name=\"version\" content=\"$V\"#" web/index.html
+          echo "{\"version\":\"$V\"}" > web/version.json
+          grep -c "v=$V" web/index.html web/app.js web/views.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+      - id: d
+        uses: actions/deploy-pages@v4
