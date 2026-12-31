@@ -85,15 +85,14 @@ ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자
       const f = g ? M(g.rank[0]) : d ? M(d.from) : null;
       cells += `<button data-day="${on}" class="${g ? 'has' : d ? 'has duel' : ''}${on === t ? ' now' : ''}${tone(on)}" aria-pressed="${on === day}" aria-label="${full(on)}${off[on] ? `, ${esc(off[on])}` : ''}${g ? `, ${esc(f.nick)} 1등` : d ? `, ${esc(f.nick)}의 결투 신청` : on === t ? ', 오늘' : ''}">${f ? face(f, .72) : ''}${i}</button>`;
     }
-    const rest = { ...holidays(+day.slice(0, 4)), ...s.st.guide.holidays }[day];
     const gs = s.d.games.filter((x) => x.on === day), d = s.st.duels.find((x) => x.on === day && day >= t);
-    const info = gs.length ? `${nick(gs.at(-1).rank[0])} 1등` : d ? `${nick(d.from)}의 결투` : day === t ? '오늘' : rest ? '' : day > t ? '아직 약속이 없어요' : '기록이 없어요';
+    const info = gs.length ? `${nick(gs.at(-1).rank[0])} 1등` : d ? `${nick(d.from)}의 결투` : day === t ? '오늘' : day > t ? '아직 약속이 없어요' : '기록이 없어요';
     const act = gs.length ? gs.map((g, i) => `<button class="btn" data-game="${g.id}"${i ? ' style="margin-top:8px"' : ''}>${gs.length > 1 ? `${i + 1}번째 게임 ` : ''}기록 보기</button>`).join('')
       : d ? `<button class="btn" data-duel="${d.id}">결투 보기</button>`
       : day > t ? '<button class="btn" data-do="duel">결투 신청하기</button>'
       : admin() ? `<button class="btn" data-do="record">${day === t ? '오늘' : '이날'} 승부 기록하기</button>`
       : day === t ? '<button class="btn" data-do="duel">결투 신청하기</button>' : '<button class="btn sky" data-do="shut">닫기</button>';
-    return `<div class="dim" data-do="shut"><section class="pop" role="dialog" aria-label="달력" data-stay><div class="mon"><button class="ib" data-mon="-1" aria-label="이전 달"${k <= lo ? ' disabled' : ''}>${ico(LEFT)}</button><h1>${y}년 ${m + 1}월</h1><button class="ib" data-mon="1" aria-label="다음 달"${k >= hi ? ' disabled' : ''}>${ico(RIGHT)}</button></div><div class="cal">${[...'일월화수목금토'].map((w, i) => `<i${i ? i === 6 ? ' class="sat"' : '' : ' class="sun"'}>${w}</i>`).join('')}${cells}</div><div class="pick"><span class="j">${full(day)}${rest ? `<small class="sun">${esc(rest)}</small>` : ''}</span><span class="soft">${info}</span></div>${act}</section></div>`;
+    return `<div class="dim" data-do="shut"><section class="pop" role="dialog" aria-label="달력" data-stay><div class="mon"><button class="ib" data-mon="-1" aria-label="이전 달"${k <= lo ? ' disabled' : ''}>${ico(LEFT)}</button><h1>${y}년 ${m + 1}월</h1><button class="ib" data-mon="1" aria-label="다음 달"${k >= hi ? ' disabled' : ''}>${ico(RIGHT)}</button></div><div class="cal">${[...'일월화수목금토'].map((w, i) => `<i${i ? i === 6 ? ' class="sat"' : '' : ' class="sun"'}>${w}</i>`).join('')}${cells}</div><div class="pick"><span class="j">${full(day)}</span><span class="soft">${info}</span></div>${act}</section></div>`;
   }
 
   // 하루 상세
