@@ -65,6 +65,14 @@ addEventListener('popstate', () => {
   s.page = p.page; s.cal = p.cal; s.msg = ''; render(); $('[data-keep]')?.scrollTo(0, p.y); // 보던 자리로 돌아온다
 });
 
+/** 친구가 올린 가장 최근 승부는 앱을 열었을 때 1등 발표를 한 번 보여준다. 다른 일을 하는 중이면 다음으로 미룬다. */
+function cheer() {
+  if (!s.token || !s.st) return;
+  const seen = store.json('seen'), last = s.d.games.at(-1), fresh = seen && last && last.by !== s.st.me.id && !seen.includes(last.id);
+  if (fresh && (!idle() || s.page || s.cal)) return;
+  store.set('seen', JSON.stringify(s.st.games.map((g) => g.id))); // 처음 들어온 휴대폰에서는 지난 기록을 모두 본 것으로 한다
+  if (fresh) { s.fx = party; open('result', { id: last.id }); }
+}
 let turn = 0; // 늦게 도착한 옛 기록이 방금 저장한 기록을 덮지 않게 순서를 센다
 async function load() {
   const mine = ++turn;
@@ -72,7 +80,7 @@ async function load() {
     const got = await api('state'), wait = (s.quiet ?? 0) - performance.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait)); // 인사하는 동안에는 화면을 바꾸지 않는다
     if (mine !== turn) return;
-    use(got); s.offline = false; s.msg = s.page || s.busy ? s.msg : ''; }
+    use(got); s.offline = false; s.msg = s.page || s.busy ? s.msg : ''; setTimeout(cheer, 60); }
   catch (e) {
     if (mine !== turn) return;
     if (e.message === 'device') return logout();
@@ -80,7 +88,7 @@ async function load() {
   }
   render();
 }
-function logout() { for (const k of ['token', 'state', 'draft', 'push']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
+function logout() { for (const k of ['token', 'state', 'draft', 'push', 'seen']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
 /** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
 async function write(action, data, then, fail) {
   if (s.busy) return;
