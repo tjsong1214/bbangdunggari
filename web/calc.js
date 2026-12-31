@@ -42,3 +42,23 @@ export function derive(st) {
 }
 /** 가장 많이 한 사람들. 같으면 함께 보여준다. */
 export function most(table, k, ids) { const n = Math.max(...ids.map((i) => table[i][k])); return n ? { n, who: ids.filter((i) => table[i][k] === n) } : null; }
+
+// 공휴일. 2026년 5월에 시행된 '관공서의 공휴일에 관한 규정'을 따른다. 음력 날짜는 해마다 달라서 적어 둔다: 설날, 부처님오신날, 추석
+const LUNAR = { 2026: '02-17 05-24 09-25', 2027: '02-07 05-13 09-15', 2028: '01-27 05-02 10-03', 2029: '02-13 05-20 09-22', 2030: '02-03 05-09 09-12', 2031: '01-23 05-28 10-01', 2032: '02-11 05-16 09-19', 2033: '01-31 05-06 09-08', 2034: '02-19 05-25 09-27', 2035: '02-08 05-15 09-16' };
+const FIXED = [['01-01', '신정'], ['03-01', '삼일절', 1], ['05-01', '노동절', 1], ['05-05', '어린이날', 1], ['06-06', '현충일'], ['07-17', '제헌절', 1], ['08-15', '광복절', 1], ['10-03', '개천절', 1], ['10-09', '한글날', 1], ['12-25', '성탄절', 1]];
+const years = {};
+/** 그해의 공휴일과 대체공휴일. { '2027-01-01': '신정' } */
+export function holidays(y) {
+  if (years[y]) return years[y];
+  const o = {}, one = FIXED.map(([d, n, sub]) => [`${y}-${d}`, n, sub]), add = (on, n) => { o[on] = o[on] ? `${o[on]}, ${n}` : n; }, day = (on) => new Date(parse(on)).getUTCDay(), next = (on, k = 1) => iso(parse(on) + k * DAY);
+  const [seol, buddha, moon] = LUNAR[y]?.split(' ').map((d) => `${y}-${d}`) ?? [], sets = [[seol, '설날'], [moon, '추석']].filter((x) => x[0]).map(([on, n]) => [[next(on, -1), on, next(on)], n]);
+  if (buddha) one.push([buddha, '부처님오신날', 1]);
+  one.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  for (const [ds, n] of sets) ds.forEach((d, i) => add(d, i === 1 ? n : `${n} 연휴`));
+  for (const [on, n] of one) add(on, n);
+  const free = (on) => { let d = next(on); while (o[d] || day(d) % 6 === 0) d = next(d); add(d, '대체공휴일'); };
+  // 설날과 추석은 일요일이나 다른 공휴일과 겹칠 때, 나머지는 토요일이나 일요일이나 서로 겹칠 때 하루를 더 쉰다. 신정과 현충일은 없다.
+  for (const [ds] of sets) if (ds.some((d) => day(d) === 0 || one.some((x) => x[0] === d))) free(ds[2]);
+  one.forEach(([on, , sub], i) => { if (sub && !sets.some((x) => x[0].includes(on)) && (day(on) % 6 === 0 || one[i - 1]?.[0] === on)) free(on); });
+  return (years[y] = o);
+}

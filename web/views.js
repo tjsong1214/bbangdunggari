@@ -1,4 +1,4 @@
-import { RANK, after, beerShift, dow, full, iso, md, most, parse, signed, ymd } from './calc.js';
+import { RANK, after, beerShift, dow, full, holidays, iso, md, most, parse, signed, ymd } from './calc.js';
 
 const APK = 'https://github.com/tjsong1214/bbangdunggari/releases/latest/download/bbangdunggari.apk';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -77,20 +77,23 @@ ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자
   const range = () => { const t = s.st.today, first = s.d.games[0]?.on ?? t; return [(+first.slice(0, 4)) * 12 + +first.slice(5, 7) - 1, (+t.slice(0, 4)) * 12 + +t.slice(5, 7) + 2]; };
   function calendar() {
     const { k, day } = s.cal, y = Math.floor(k / 12), m = k % 12, first = Date.UTC(y, m, 1), pad = new Date(first).getUTCDay(), len = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), [lo, hi] = range(), t = s.st.today;
+    // 임시공휴일은 서버에 적어 두면 앱을 고치지 않아도 나온다.
+    const off = { ...holidays(y), ...s.st.guide.holidays }, tone = (on) => (off[on] || new Date(parse(on)).getUTCDay() === 0 ? ' sun' : new Date(parse(on)).getUTCDay() === 6 ? ' sat' : '');
     let cells = '<span></span>'.repeat(pad);
     for (let i = 1; i <= len; i++) {
       const on = iso(first + (i - 1) * 864e5), g = s.d.games.filter((x) => x.on === on).at(-1), d = s.st.duels.find((x) => x.on === on && on >= t);
       const f = g ? M(g.rank[0]) : d ? M(d.from) : null;
-      cells += `<button data-day="${on}" class="${g ? 'has' : d ? 'has duel' : on === t ? 'now' : ''}" aria-pressed="${on === day}" aria-label="${full(on)}${g ? `, ${esc(f.nick)} 1등` : d ? `, ${esc(f.nick)}의 결투 신청` : on === t ? ', 오늘' : ''}">${f ? face(f, .72) : ''}${i}</button>`;
+      cells += `<button data-day="${on}" class="${g ? 'has' : d ? 'has duel' : ''}${on === t ? ' now' : ''}${tone(on)}" aria-pressed="${on === day}" aria-label="${full(on)}${off[on] ? `, ${esc(off[on])}` : ''}${g ? `, ${esc(f.nick)} 1등` : d ? `, ${esc(f.nick)}의 결투 신청` : on === t ? ', 오늘' : ''}">${f ? face(f, .72) : ''}${i}</button>`;
     }
+    const rest = { ...holidays(+day.slice(0, 4)), ...s.st.guide.holidays }[day];
     const gs = s.d.games.filter((x) => x.on === day), d = s.st.duels.find((x) => x.on === day && day >= t);
-    const info = gs.length ? `${nick(gs.at(-1).rank[0])} 1등` : d ? `${nick(d.from)}의 결투` : day === t ? '오늘' : day > t ? '아직 약속이 없어요' : '기록이 없어요';
+    const info = gs.length ? `${nick(gs.at(-1).rank[0])} 1등` : d ? `${nick(d.from)}의 결투` : day === t ? '오늘' : rest ? '' : day > t ? '아직 약속이 없어요' : '기록이 없어요';
     const act = gs.length ? gs.map((g, i) => `<button class="btn" data-game="${g.id}"${i ? ' style="margin-top:8px"' : ''}>${gs.length > 1 ? `${i + 1}번째 게임 ` : ''}기록 보기</button>`).join('')
       : d ? `<button class="btn" data-duel="${d.id}">결투 보기</button>`
       : day > t ? '<button class="btn" data-do="duel">결투 신청하기</button>'
       : admin() ? `<button class="btn" data-do="record">${day === t ? '오늘' : '이날'} 승부 기록하기</button>`
       : day === t ? '<button class="btn" data-do="duel">결투 신청하기</button>' : '<button class="btn sky" data-do="shut">닫기</button>';
-    return `<div class="dim" data-do="shut"><section class="pop" role="dialog" aria-label="달력" data-stay><div class="mon"><button class="ib" data-mon="-1" aria-label="이전 달"${k <= lo ? ' disabled' : ''}>${ico(LEFT)}</button><h1>${y}년 ${m + 1}월</h1><button class="ib" data-mon="1" aria-label="다음 달"${k >= hi ? ' disabled' : ''}>${ico(RIGHT)}</button></div><div class="cal">${[...'일월화수목금토'].map((w) => `<i>${w}</i>`).join('')}${cells}</div><div class="pick"><span class="j">${full(day)}</span><span class="soft">${info}</span></div>${act}</section></div>`;
+    return `<div class="dim" data-do="shut"><section class="pop" role="dialog" aria-label="달력" data-stay><div class="mon"><button class="ib" data-mon="-1" aria-label="이전 달"${k <= lo ? ' disabled' : ''}>${ico(LEFT)}</button><h1>${y}년 ${m + 1}월</h1><button class="ib" data-mon="1" aria-label="다음 달"${k >= hi ? ' disabled' : ''}>${ico(RIGHT)}</button></div><div class="cal">${[...'일월화수목금토'].map((w, i) => `<i${i ? i === 6 ? ' class="sat"' : '' : ' class="sun"'}>${w}</i>`).join('')}${cells}</div><div class="pick"><span class="j">${full(day)}${rest ? `<small class="sun">${esc(rest)}</small>` : ''}</span><span class="soft">${info}</span></div>${act}</section></div>`;
   }
 
   // 하루 상세
