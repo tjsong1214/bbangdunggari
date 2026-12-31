@@ -146,8 +146,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        // 화면이 먼저 처리한다. 홈에서는 종료할지 묻는다. 화면이 아직 없으면 예전처럼 움직인다.
+        web.evaluateJavascript("!!(window.bbdBack && window.bbdBack())", done -> {
+            if ("true".equals(done) || isDestroyed()) return;
+            if (web.canGoBack()) web.goBack();
+            else finish();
+        });
     }
 
     private class Bridge {
@@ -157,6 +161,12 @@ public class MainActivity extends Activity {
             String next = token != null && token.matches("[0-9a-f]{64}") ? token : "";
             if (!next.equals(News.prefs(MainActivity.this).getString("token", ""))) News.prefs(MainActivity.this).edit().putString("token", next).remove("after").apply();
             runOnUiThread(() -> ready(!next.isEmpty()));
+        }
+
+        /** 종료할지 묻는 창에서 종료를 눌렀을 때 */
+        @JavascriptInterface
+        public void close() {
+            runOnUiThread(MainActivity.this::finish);
         }
 
         @JavascriptInterface

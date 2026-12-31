@@ -53,7 +53,7 @@ const hello = () => { if (s.want || s.greeted || !s.st || s.page || s.tab !== 'h
 const setDraft = (w) => { s.draft = w; store.set('draft', w && JSON.stringify(w)); };
 
 // 뒤로 가기 버튼으로 앞 화면에 돌아가게 한다.
-function open(name, data = {}) { history.pushState({ n: (history.state?.n ?? 0) + 1 }, ''); s.trail = [...(s.trail ?? []), { page: s.page, cal: s.cal }]; s.page = { name, ...data }; s.cal = null; s.msg = ''; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
+function open(name, data = {}) { history.pushState({ n: (history.state?.n ?? 0) + 1 }, ''); s.trail = [...(s.trail ?? []), { page: s.page, cal: s.cal, y: $('[data-keep]')?.scrollTop ?? 0 }]; s.page = { name, ...data }; s.cal = null; s.msg = ''; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
 const back = () => { if (s.trail?.length) history.back(); else { s.page = null; render(); } };
 /** 저장한 뒤처럼 앞 화면을 곧바로 보여줘야 할 때 쓴다. */
 const leave = () => { const p = s.trail?.pop(); s.page = p?.page ?? null; s.cal = p?.cal ?? null; if (p) { s.skip = true; history.back(); } };
@@ -62,7 +62,7 @@ addEventListener('popstate', () => {
   if (s.skip) { s.skip = false; return; }
   if (s.ask) s.ask = null;
   const p = s.trail?.pop(); if (!p) return;
-  s.page = p.page; s.cal = p.cal; s.msg = ''; render();
+  s.page = p.page; s.cal = p.cal; s.msg = ''; render(); $('[data-keep]')?.scrollTo(0, p.y); // 보던 자리로 돌아온다
 });
 
 let turn = 0; // 늦게 도착한 옛 기록이 방금 저장한 기록을 덮지 않게 순서를 센다
@@ -126,8 +126,11 @@ const blank = (on) => ({ id: null, on, venue: '', bar: '', rank: [], beers: [] }
 const seat = (r, id) => { if (r.includes(id)) return r; const a = [...r, id]; return a.length === 2 ? [...a, s.st.members.find((m) => !a.includes(m.id)).id] : a; };
 const nextSat = () => { const t = parse(s.st.today), w = new Date(t).getUTCDay(); return iso(t + ((6 - w) || 7) * 864e5); };
 const LIMIT = { win: [0, 5], beer: [0, 5], lo: [1, 30], hi: [31, 99] };
-const ask = (title, text, yes, run) => { s.ask = { title, text, yes, run }; render(); };
+const ask = (title, text, yes, run, more) => { s.ask = { title, text, yes, run, ...more }; render(); };
 const game = () => s.d.games.find((g) => g.id === s.page.id);
+
+/** 1등 발표 */
+const party = () => { move($('.stage img'), 'land'); confetti($('.top')); app.querySelectorAll('.count b').forEach((el, i) => move(el, 'tick', 1300 + i * 160)); };
 
 const DO = {
   back, done: home, retry: load, names: loadNames, start() { s.done = false; s.fx = hello; render(); }, rename() { s.who = null; s.pin = ''; s.msg = ''; render(); },
@@ -139,7 +142,7 @@ const DO = {
   again() { if (s.page.name === 'beer') s.page.rank = []; else setDraft({ ...s.draft, rank: [] }); render(); },
   beer() { open('beer', { rank: [], cans: 1 }); },
   addbeer() { setDraft({ ...s.draft, beers: [...s.draft.beers, { rank: s.page.rank, cans: s.page.cans }] }); back(); },
-  save() { const w = s.draft; write('game_save', { game: w }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; s.fx = () => { move($('.stage img'), 'land'); confetti($('.top')); app.querySelectorAll('.count b').forEach((el, i) => move(el, 'tick', 1300 + i * 160)); }; } }); },
+  save() { const w = s.draft; write('game_save', { game: w }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; s.fx = party; } }); },
   remove() { const g = game(); ask('이 기록을 지울까요?', '사진까지 함께 지워지고 되돌릴 수 없어요', '지우기', () => write('game_delete', { id: g.id }, () => { if (s.draft?.id === g.id) setDraft(null); home(); s.tab = 'log'; })); },
   unphoto() { const p = game().photos[Math.min(s.page.i, game().photos.length - 1)]; ask('이 사진을 지울까요?', '되돌릴 수 없어요', '지우기', () => write('photo_delete', { id: p.id }, () => { if (!game().photos.length) leave(); })); },
   duel() { open('duel', { on: s.cal && s.cal.day > s.st.today ? s.cal.day : nextSat(), venue: s.d.games.filter((g) => g.venue).at(-1)?.venue ?? '', say: 0 }); },
@@ -164,6 +167,7 @@ app.addEventListener('click', (e) => {
   const d = b.dataset;
   if (d.do) DO[d.do]();
   else if (d.tab) { s.tab = d.tab; s.cal = null; s.guide = { id: null, pose: 0 }; s.stat = 'pool'; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
+  else if (d.cheer) { const who = +d.cheer; open('result', { who, id: s.d.games.filter((g) => g.rank[0] === who).at(-1)?.id }); party(); }
   else if (d.game) open('day', { id: d.game }); else if (d.duel) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id: d.duel }); } else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
   else if (d.turn) { s.page.i += +d.turn; render(); }
   else if (d.day) { s.cal.day = d.day; render(); } else if (d.mon) { s.cal.k += +d.mon; render(); }
@@ -227,6 +231,14 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.duel) 
 pushState();
 // 안드로이드 앱이 부르는 것들
 window.bbdDuel = (id) => { if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id }); } else { s.want = id; load(); } };
+/** 휴대폰의 뒤로 가기 버튼. 창과 안쪽 화면은 한 단계씩 닫고, 다른 탭이면 홈으로, 홈이면 종료할지 묻는다. 처리했으면 true. */
+window.bbdBack = () => {
+  if (!s.token || s.done || !s.st) { if (s.who && !s.done) { DO.rename(); return true; } return false; }
+  if (s.ask) DO.no(); else if (s.cal) DO.shut(); else if (s.page) back();
+  else if (s.tab !== 'home') $('[data-tab="home"]').click();
+  else { s.fx = () => move($('.bye'), 'hello', 60); ask('앱을 종료할까요?', '다음 승부에서 만나요', '종료', () => phone?.close?.(), { who: s.st.members.find((m) => m.id === s.st.me.id), no: '계속 보기' }); }
+  return true;
+};
 window.bbdLatest = (n) => { s.latest = n; if (idle() && !s.page) render(); };
 window.bbdUpdate = (text) => { s.updating = text; if (idle() && !s.page) render(); };
 let looked = 0;

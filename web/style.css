@@ -13,7 +13,7 @@ h1, h2, h3, .j, .btn { font-family: Jua, 'Noto Sans KR', sans-serif; font-weight
 .scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; }
 .top { position: relative; flex: none; padding-top: var(--top); overflow: hidden; }
 .top > * { position: relative; }
-.brand { height: 48px; padding: 14px 24px 0; font-size: 22px; line-height: 28px; }
+.brand { height: 58px; padding: 12px 22px 0; font-size: 28px; line-height: 36px; white-space: nowrap; }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 4px 20px 0 8px; }
 .ib { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; }
 .ib:disabled { opacity: .3; }
@@ -65,7 +65,7 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 @keyframes hop { 0%, 60%, 100% { transform: none; } 15% { transform: translateY(-10px) rotate(-3deg); } 30% { transform: none; } 42% { transform: translateY(-6px) rotate(3deg); } }
 @keyframes sag { 0%, 100% { transform: none; } 50% { transform: scaleY(.95) rotate(2deg); } }
 
-.title { display: flex; align-items: center; justify-content: space-between; padding: 26px 20px 20px 24px; }
+.title { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 20px 24px; }
 .pill { display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 18px 0 15px; border-radius: 24px; background: var(--pink); font-size: 17px; }
 .logs { padding-left: 16px; padding-right: 16px; } .logs h3 { margin-top: 18px; font-size: 19px; line-height: 26px; } .year + h3 { margin-top: 2px; }
 /* 어느 해를 보고 있는지 알 수 있게, 내려도 연도는 위에 남는다. */
@@ -86,7 +86,7 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 4px; } .cal > i { font-style: normal; font-size: 13px; line-height: 26px; color: var(--soft); text-align: center; }
 .cal button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 50px; border-radius: 16px; } .cal .has { background: var(--bg); font-size: 12px; line-height: 14px; font-weight: 700; } .cal .duel { background: #FDE9EF; } .cal .now { color: var(--acc); font-weight: 700; } .cal [aria-pressed=true] { background: var(--pink); color: var(--ink); font-weight: 700; }
 .pick { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 4px 4px 0; font-size: 15px; } .pick .j { font-size: 19px; }
-.ask { padding: 28px 20px calc(24px + var(--bot)); text-align: center; } .ask h1 { font-size: 24px; line-height: 32px; } .ask p { margin: 6px 0 20px; color: var(--soft); } .ask .btn + .btn { margin-top: 10px; }
+.ask { padding: 28px 20px calc(24px + var(--bot)); text-align: center; } .bye { display: block; width: 168px; height: 168px; margin: -14px auto 8px; } .ask h1 { font-size: 24px; line-height: 32px; } .ask p { margin: 6px 0 20px; color: var(--soft); } .ask .btn + .btn { margin-top: 10px; }
 
 .seats { padding: 0 10px; } .seats button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; } .seats img { flex: none; margin: 0 -20px; width: calc(var(--u) * var(--s)); height: calc(var(--u) * var(--s)); }
 .seats .nm { margin-top: 4px; font-size: 18px; line-height: 23px; white-space: nowrap; } .seats .nm small { font-size: 14px; color: var(--soft); }
@@ -105,10 +105,17 @@ nav .home { font-size: 14px; } nav .home > span { position: absolute; top: -26px
 .sum { display: grid; grid-template-columns: 92px minmax(0, 1fr) 58px; align-items: center; min-height: 56px; border-top: 1px solid var(--line); } .st + .sum { margin-top: 8px; } .sum > :first-child { display: flex; align-items: center; gap: 8px; } .sum .j { font-size: 21px; text-align: right; white-space: nowrap; } .axis { position: relative; height: 56px; } .axis::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1.5px dashed #AEBBCD; } .axis i { position: absolute; top: 18px; height: 20px; } .axis .less { right: 50%; border-radius: 10px 0 0 10px; background: #F2B632; } .axis .more { left: 50%; border-radius: 0 10px 10px 0; background: #A9BCD3; }
 .chart { display: block; width: 100%; height: auto; margin-top: 8px; } .duo { display: grid; grid-template-columns: 1fr 1fr; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 17px; } .duo small { display: block; font-size: 13px; line-height: 18px; color: var(--soft); }
 
+.stand { position: absolute; left: calc(var(--u) * (var(--x) - 56)); bottom: 0; width: calc(var(--u) * 112); height: calc(var(--u) * var(--t)); padding-top: calc(var(--u) * 7); border-radius: 12px 12px 0 0; background: #BFD9F2; text-align: center; font-size: calc(var(--u) * 16); line-height: calc(var(--u) * 19); } .stand b, .stand span { display: block; font-weight: 400; } .stand b { font-size: calc(var(--u) * 18); line-height: calc(var(--u) * 21); }
+.s1 { padding-top: calc(var(--u) * 13); background: var(--pink); font-size: calc(var(--u) * 19); line-height: calc(var(--u) * 24); } .s1 b { font-size: calc(var(--u) * 27); line-height: calc(var(--u) * 31); } .s3 { background: #CFE2F5; }
+.podium { --u: max(.6px, min(calc(var(--w) / 390), calc((100dvh - var(--top) - var(--bot) - 108px - 270px) / 238))); } .podium .stage { width: calc(var(--u) * 390); margin: 6px auto 0; } .podium .stage + * { margin: 0; }
+.fresh { display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 4px; padding: 20px 12px 16px; border-radius: 24px; background: var(--tint); } .fresh .trio { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 10px; } .fresh .face { width: 48px; } .fresh > .j { font-size: 19px; line-height: 26px; } .fresh small { display: flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 15px; line-height: 22px; color: var(--acc); }
+.logo { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 12px; padding: 20px 16px; border-radius: 24px; background: var(--bg); } .logo img { border-radius: 20px; } .logo b, .logo span { display: block; font-weight: 400; font-size: 32px; line-height: 38px; } .logo span { color: var(--acc); }
+.last.crown { display: grid; grid-template-columns: 76px minmax(0, 1fr) 20px; align-items: center; column-gap: 12px; margin-top: 10px; padding: 12px 14px; background: #FDE9EF; text-align: left; } .crown img { grid-row: 1 / 3; width: 76px; height: 76px; } .last.crown > span { display: block; align-self: end; padding: 0; font-size: 21px; line-height: 27px; color: var(--ink); } .crown small { grid-column: 2; align-self: start; font-size: 14px; line-height: 20px; color: var(--soft); } .crown svg { grid-column: 3; grid-row: 1 / 3; }
+.facts { row-gap: 16px; margin-top: 4px; } .facts .count > span { font-size: 14px; } .facts .count > div { font-size: 34px; line-height: 40px; } .facts small { font-size: 15px; }
 .four { display: grid; grid-template-columns: .8fr repeat(3, minmax(0, 1.1fr)); }
 /* 빵둥갈: 하얀 부분을 읽을 자리가 언제나 남게, 짧은 휴대폰에서는 그림을 줄인다. */
-.cast { --u: max(.4px, min(calc(var(--w) / 390), calc((100dvh - var(--top) - var(--bot) - 76px - 112px - 300px) / 200))); }
-.cast .arc { top: calc(var(--top) + 116px + var(--u) * 14) !important; }
+.cast { --u: max(.4px, min(calc(var(--w) / 390), calc((100dvh - var(--top) - var(--bot) - 76px - 122px - 300px) / 200))); }
+.cast .arc { top: calc(var(--top) + 126px + var(--u) * 14) !important; }
 .cast .stage { width: calc(var(--u) * 390); margin: 0 auto; }
 .names { gap: 7px; } .names button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 52px; min-width: 0; border-radius: 18px; background: var(--tint); font-size: 17px; } .names .face { width: 30px; } .names [aria-pressed=true] { background: var(--pink); }
 .poses { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 14px; } .poses button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 96px; padding-bottom: 9px; border-radius: 18px; font-size: 14px; line-height: 18px; overflow: hidden; } .poses [aria-pressed=true] { background: var(--bg); } .poses img { flex: none; width: 72px; height: 72px; margin: 0 -8px 2px; }

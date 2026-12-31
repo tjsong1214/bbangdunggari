@@ -16,12 +16,14 @@ export function makeViews(s) {
   const M = (id) => s.st.members.find((m) => m.id === id), nick = (id) => esc(M(id)?.nick), me = () => M(s.st.me.id), admin = () => s.st.me.admin;
   const all = () => s.st.members, others = () => all().filter((m) => m.id !== s.st.me.id);
   const names = (ids) => ids.map(nick).join(', ');
-  const brand = () => '<div class="brand j">빵둥가리 당구장</div>';
+  const brand = () => '<div class="brand j">빵둥가리 <span class="acc">당구장</span></div>';
   const nav = () => `<nav aria-label="메뉴">${TABS.map(([id, t, d]) => `<button data-tab="${id}"${id === 'home' ? ' class="home"' : ''}${s.tab === id ? ' aria-current="page"' : ''}><span>${id === 'home' ? face(me(), 1.05) : ico(d, 24, 2)}</span>${id === 'guide' ? esc(s.st.guide.tab) : t}</button>`).join('')}</nav>`;
   const off = () => (s.offline ? '<p class="off" role="status">인터넷이 없어요. 마지막으로 받은 기록이에요</p>' : '');
   // 위쪽 제목과 캐릭터는 그대로 두고 하얀 부분만 움직인다.
   const tabbed = (top, sheet, cls = '') => `<div class="scroll tabbed fixed${s.tab === 'guide' ? ' cast' : ''}">${top}<main class="sheet ${cls}" data-keep="${s.tab}${s.tab === 'guide' ? s.guide.id ?? '' : ''}">${off()}${sheet}</main></div>${nav()}`;
   const page = (top, sheet) => `<div class="scroll" data-keep="${s.page.name}">${top}<main class="sheet">${sheet}</main></div>`;
+  // 글을 적지 않는 안쪽 화면도 탭처럼 위쪽을 고정한다. 적는 화면은 자판이 올라오면 좁아져서 함께 움직인다.
+  const still = (top, sheet, cls = '') => `<div class="scroll fixed ${cls}">${top}<main class="sheet" data-keep="${s.page.name}">${sheet}</main></div>`;
   const back = (right = '') => `<div class="bar"><button class="ib" data-do="back" aria-label="돌아가기">${ico(LEFT)}</button>${right}</div>`;
   const ttl = (a, b) => `<div class="ttl"><h1>${a}</h1><p>${b}</p></div>`;
   const fig = (m, pose, x, size, alt = '', y = 0) => `<img src="${art(m, pose)}" alt="${alt}" style="--x:${x};--s:${size};--y:${y}">`;
@@ -38,7 +40,7 @@ export function makeViews(s) {
   const upd = (act, h, p, b) => `<button class="upd" data-do="${act}"><span><span class="j">${h}</span><small role="status">${esc(p)}</small></span><b class="j">${b}</b></button>`;
   const news = () => (s.android ? upd('install', '앱으로 쓰기', '설치하면 결투 알림을 받을 수 있어요', '설치') : s.push === 'off' ? upd('pushon', '결투 알림 켜기', s.msg || '신청이 오면 바로 알려줘요', '켜기') : s.inApp && s.latest > window.BbdApp.version() ? upd('update', '새 앱이 나왔어요', s.updating || '누르면 바로 업데이트할 수 있어요', '업데이트') : '');
   const steps = () => `<ol class="steps"><li><b>1. 설치 파일 받기</b><span>받은 파일을 누르고, 처음이면 이 출처 허용을 켠 뒤 설치해 주세요. ‘알 수 없는 앱’이라는 안내는 스토어를 거치지 않아서 나와요</span></li></ol><a class="btn" style="margin-top:10px" href="${APK}">설치 파일 받기</a><ol class="steps" style="margin-top:22px"><li><b>2. 설치가 끝나면 앱에서 시작하기</b><span>이름과 비밀번호를 한 번만 넣으면 돼요</span></li></ol><p class="msg" role="alert">${esc(s.msg)}</p><button class="btn sky" data-do="move">앱에서 시작하기</button>`;
-  const install = () => page(`<header class="top">${back()}<div style="padding-bottom:20px">${ttl('앱으로 쓰기', '두 단계면 돼요')}</div></header>`, steps());
+  const install = () => still(`<header class="top">${back()}<div style="padding-bottom:20px">${ttl('앱으로 쓰기', '두 단계면 돼요')}</div></header>`, steps());
   // 홈
   const coming = () => s.st.duels.filter((d) => d.on >= s.st.today).sort((a, b) => (a.on < b.on ? -1 : 1))[0];
   const reply = (d, id) => (id === d.from ? '신청함' : d.replies[id] === true ? '좋아요' : d.replies[id] === false ? '어려워요' : '답을 기다려요');
@@ -48,7 +50,7 @@ export function makeViews(s) {
       const m = M(id), a = g.start[id], b = g.next[id], W = { b: [126, 126, 118], d: [122, 122, 118], g: [122, 128, 128] }[m.art][k];
       return `<div><div class="pic"><img class="${['hop', '', 'sag'][k]}" src="${art(m, ['win', 'even', 'lose'][k])}" alt="" style="--s:${W}"></div><div class="who j"><span class="${k ? 'soft' : 'acc'}">${RANK[k]}</span> ${esc(m.nick)}</div><div class="mv j">${a === b ? `<b>${a}<small>개</small></b><span class="soft" style="font-size:14px">그대로</span>` : `<i>${a}</i>${`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${b > a ? '#B33C5E' : '#5D6E88'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${b > a ? 'M5 17L18 7M10 6.500h8.500V15' : 'M5 7l13 10M10 17.500h8.500V9'}"/></svg>`}<b class="${b > a ? 'acc' : ''}">${b}<small>개</small></b>`}</div><small class="role">${['공짜', '게임비', '2차'][k]}</small></div>`;
     };
-    return tabbed(`<header class="top">${brand()}<div class="now">${ttl('현재 다마 수', g ? `최종 승부 : ${ymd(g.on)}` : '아직 승부 없음')}</div>${stage(162, all().map((m, i) => fig(m, 'base', POSX[i], HOME[m.art], esc(m.nick), 2)).join(''), 178)}</header>`,
+    return tabbed(`<header class="top">${brand()}<div class="now">${ttl('현재 다마 수', g ? `최종 승부 : ${ymd(g.on)}` : '아직 승부 없음')}</div>${stage(162, all().map((m, i) => fig(m, 'base', POSX[i], HOME[m.art], esc(m.nick), 2)).join(''), 190)}</header>`,
       `${news()}<div class="three board">${all().map((m) => { const c = s.d.now[m.id] - m.base; return `<div class="count"><span>${esc(m.nick)}</span><div class="j">${s.d.now[m.id]}<small>개</small></div><p class="${c > 0 ? 'up' : c < 0 ? 'down' : ''}" aria-label="처음 ${m.base}개보다 ${c ? signed(c) : '변화 없음'}">${c ? signed(c) : '–'}</p></div>`; }).join('')}</div>
 <div class="pair">${admin() ? `<button class="btn" data-do="record">${s.draft ? '이어서 기록하기' : '승부 기록하기'}</button>` : ''}<button class="btn${admin() ? ' sky' : ''}" data-do="duel">결투 신청하기</button></div>
 ${d ? `<button class="date" data-duel="${d.id}">${face(M(d.from), 1.05)}<span><span class="j">${full(d.on)} 결투</span><small>${others().concat(me()).filter((m) => m.id !== d.from).map((m) => `${esc(m.nick)} ${reply(d, m.id)}`).join(', ')}</small></span>${ico(RIGHT, 18)}</button>` : ''}
@@ -58,10 +60,14 @@ ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자
   // 기록
   function log() {
     const small = (id, k) => `<span>${face(M(id), .76)}<span><span class="soft">${RANK[k]}</span> ${nick(id)}</span></span>`;
+    const now = s.st.today.slice(0, 4), sum = (y) => s.d.games.filter((x) => x.on.startsWith(y)).length;
+    const head = (y) => `<section><h2 class="year"><span>${y}년</span><small>${sum(y)}판</small></h2>`;
     let year = '', month = '', list = '';
+    // 해가 바뀌면 첫 승부 전에도 새해 자리를 먼저 보여준다.
+    if (s.d.games.length && !sum(now)) { list = `${head(now)}<button class="fresh" data-do="duel"><span class="trio">${all().map((m) => face(m, 1.15)).join('')}</span><span class="j">${now}년 첫 승부를 기다리고 있어요</span><small>결투 신청하기${ico(RIGHT, 16)}</small></button>`; year = now; }
     for (const g of [...s.d.games].reverse()) {
       const [y, m] = g.on.split('-'), key = `${y}-${m}`;
-      if (y !== year) { list += `${year ? '</section>' : ''}<section><h2 class="year"><span>${y}년</span><small>${s.d.games.filter((x) => x.on.startsWith(y)).length}판</small></h2>`; year = y; }
+      if (y !== year) { list += `${year ? '</section>' : ''}${head(y)}`; year = y; }
       if (key !== month) { list += `<h3>${Number(m)}월</h3>`; month = key; }
       const w = M(g.rank[0]);
       list += `<button class="card" data-game="${g.id}"><img src="${art(w, 'win')}" alt="" style="--s:${{ b: 136, d: 140, g: 143 }[w.art]}"><span><span class="when">${Number(g.on.slice(8))}일 ${dow(g.on)}${ico(RIGHT, 18)}</span><span class="won j"><span class="acc">1등</span> ${esc(w.nick)}</span><span class="rest">${small(g.rank[1], 1)}${small(g.rank[2], 2)}</span></span></button>`;
@@ -90,15 +96,16 @@ ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자
   // 하루 상세
   function day() {
     const g = s.d.games.find((x) => x.id === s.page.id); if (!g) return '';
-    const [a, b, c] = g.rank.map(M), put = (m, pose, x, w, k) => fig(m, pose, x, w, `${RANK[k]} ${esc(m.nick)}`);
-    const name = (m, k) => `<div class="j c" style="font-size:17px;line-height:22px">${esc(m.nick)} <span class="${k ? 'soft' : 'acc'}">${RANK[k]}</span></div>`;
+    const [a, b, c] = g.rank.map(M), STEP = [94, 68, 52], put = (m, pose, x, w, k) => fig(m, pose, x, w, `${RANK[k]} ${esc(m.nick)}`, STEP[k] - 3);
+    // 시상대: 1등이 가운데 가장 높은 자리에 선다.
+    const step = (m, k, x) => `<div class="stand s${k + 1} j" style="--x:${x};--t:${STEP[k]}"><b>${RANK[k]}</b><span>${esc(m.nick)}</span></div>`;
     const cnt = (m) => { const n = g.next[m.id]; return `<div class="c"><div class="j" style="font-size:30px;line-height:38px">${g.start[m.id]}<span style="font-size:15px">개</span></div><div class="soft" style="font-size:14px;line-height:20px">다음엔 <b class="${n === g.start[m.id] ? '' : 'acc'}">${n}개</b></div></div>`; };
     const rounds = g.beers.map((r, i) => `<div class="round"><span class="soft" style="font-size:14px">맥주 ${i + 1}라운드</span><span>${bc(r.rank[0], -s.st.rules.beer)}${bc(r.rank[1], 0)}${bc(r.rank[2], s.st.rules.beer)}</span><span>${r.cans}캔씩</span></div>`).join('');
     const total = g.beers.length ? `<p class="soft" style="padding-bottom:6px;font-size:14px;line-height:20px;text-align:right">그 판에만 ${g.rank.filter((i) => g.shift[i]).map((i) => `${nick(i)} ${signed(g.shift[i])}`).join(', ') || '변화 없음'}</p>` : '';
-    return page(`<header class="top">${back(admin() ? `<button class="tb" data-do="edit">고치기</button>` : '')}${ttl(when(g.on), esc(g.venue) || '&nbsp;')}${stage(140, put(b, 'even', 74, { b: 134, d: 134, g: 144 }[b.art], 1) + put(c, 'lose', 322, { b: 132, d: 130, g: 140 }[c.art], 2) + put(a, 'win', 200, { b: 144, d: 146, g: 146 }[a.art], 0), 148)}<div class="three" style="padding:4px 10px 18px">${name(b, 1)}${name(a, 0)}${name(c, 2)}</div></header>`,
+    return still(`<header class="top">${back(admin() ? `<button class="tb" data-do="edit">고치기</button>` : '')}${ttl(when(g.on), esc(g.venue) || '&nbsp;')}${stage(238, step(b, 1, 83) + step(c, 2, 307) + step(a, 0, 195) + put(b, 'even', 83, { b: 128, d: 128, g: 138 }[b.art], 1) + put(c, 'lose', 307, { b: 126, d: 124, g: 134 }[c.art], 2) + put(a, 'win', 195, { b: 146, d: 148, g: 148 }[a.art], 0), 150)}</header>`,
       `<h2 style="font-size:18px">이날 친 다마 수</h2><div class="three" style="margin:10px -10px 0">${[b, a, c].map(cnt).join('')}</div><div class="sec"><h2>그날 정리</h2></div>${kv('게임비', nick(b.id))}${kv('2차', nick(c.id))}${g.bar ? kv('2차 장소', esc(g.bar)) : ''}${rounds}${total}
 <div class="sec" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px"><h2>사진</h2>${admin() ? '<label class="tb" style="display:flex;align-items:center;cursor:pointer">사진 추가<input type="file" accept="image/*" multiple data-file hidden></label>' : ''}</div><p class="msg" role="status">${esc(s.msg)}</p>${g.photos.length ? `<div class="shots">${g.photos.map((p, i) => `<button data-photo="${i}" aria-label="사진 ${i + 1} 크게 보기"><img src="${esc(p.url)}" alt="" loading="lazy"></button>`).join('')}</div>` : '<p class="soft" style="font-size:15px">아직 사진이 없어요</p>'}
-${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--line);padding-top:6px"><button class="tb soft" data-do="remove">이 기록 지우기</button></div>' : ''}`);
+${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--line);padding-top:6px"><button class="tb soft" data-do="remove">이 기록 지우기</button></div>' : ''}`, 'podium');
   }
   function photo() {
     const g = s.d.games.find((x) => x.id === s.page.id), n = g?.photos.length; if (!n) return '';
@@ -125,10 +132,11 @@ ${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
 <div class="row" style="margin-top:18px;border-bottom:1px solid var(--line)"><span>한 명당 캔 수</span>${step('cans', `${cans}캔`)}</div><p class="soft c" style="margin:14px 0;font-size:14px">다음 당구 다마 수에는 이어지지 않아요</p><button class="btn" data-do="addbeer"${ok ? '' : ' disabled'}>담기</button>`);
   }
   function result() {
-    const g = s.d.games.find((x) => x.id === s.page.id); if (!g) return '';
-    const w = M(g.rank[0]);
+    const g = s.d.games.find((x) => x.id === s.page.id), again = s.page.who; if (!g && !again) return '';
+    const w = M(again ?? g.rank[0]);
+    if (!g) return page(`<header class="top"><div class="c" style="padding-top:44px"><p class="soft" style="font-size:15px">1등을 하면 이렇게 나와요</p><h1 style="font-size:38px;line-height:48px">${esc(w.nick)} 1등!</h1></div><div class="cheer">${stage(318, fig(w, 'win', 195, 320), 130)}</div></header>`, '<p class="soft c" style="margin:10px 0 22px">아직 1등 기록이 없어요</p><button class="btn" data-do="back">닫기</button>');
     return page(`<header class="top"><div class="c" style="padding-top:44px"><p class="soft" style="font-size:15px">${when(g.on)}</p><h1 style="font-size:38px;line-height:48px">${esc(w.nick)} 1등!</h1></div><div class="cheer">${stage(318, fig(w, 'win', 195, 320), 130)}</div></header>`,
-      `<p class="soft c" style="font-size:14px">다음 당구 다마 수</p><div class="three" style="margin-top:4px">${all().map((m) => { const c = g.next[m.id] - g.start[m.id]; return `<div class="count"><div class="j" style="font-size:40px;line-height:46px">${g.next[m.id]}<small>개</small></div><p style="font-size:15px">${esc(m.nick)}${c ? ` <b class="acc">${signed(c)}</b>` : ''}</p></div>`; }).join('')}</div><p class="c" style="margin-top:16px;padding:15px 0;border-top:1px solid var(--line)">게임비는 ${nick(g.rank[1])}, 2차는 ${nick(g.rank[2])}</p><button class="btn" data-do="done">확인</button>`);
+      `<p class="soft c" style="font-size:14px">다음 당구 다마 수</p><div class="three" style="margin-top:4px">${all().map((m) => { const c = g.next[m.id] - g.start[m.id]; return `<div class="count"><div class="j" style="font-size:40px;line-height:46px">${g.next[m.id]}<small>개</small></div><p style="font-size:15px">${esc(m.nick)}${c ? ` <b class="acc">${signed(c)}</b>` : ''}</p></div>`; }).join('')}</div><p class="c" style="margin-top:16px;padding:15px 0;border-top:1px solid var(--line)">게임비는 ${nick(g.rank[1])}, 2차는 ${nick(g.rank[2])}</p><button class="btn" data-do="${again ? 'back' : 'done'}">${again ? '닫기' : '확인'}</button>`);
   }
 
   // 결투
@@ -168,7 +176,7 @@ ${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
     const wide = Math.max(1, ...ids.map((id) => Math.abs(d.sway(id))));
     const sums = () => `<div class="st"><h2>다마 합계</h2></div>${[...ids].sort((a, b) => d.sway(a) - d.sway(b)).map((id) => { const n = d.sway(id); return `<div class="sum"><span>${face(M(id))}${nick(id)}</span><span class="axis"><i class="${n < 0 ? 'less' : 'more'}" style="width:${Math.abs(n) / wide * 50}%"></i></span><span class="j">${n ? signed(n) : 0}개</span></div>`; }).join('')}<p class="nt">1등 할 때마다 −${step}개, 3등 할 때마다 +${step}개를 모두 더한 수예요. 그날 판에만 쓰고 다음 다마 수에는 이어지지 않아요</p>`;
     const chip = (id, t, n) => `<button data-stat="${id}" aria-pressed="${beer === (id === 'beer')}">${t}<small>${n}</small></button>`;
-    return tabbed(`<header class="top">${brand()}<div class="arc" style="top:calc(var(--u) * 116);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:34px 24px 40px"><h1>통계</h1><p>${d.games.length ? `${ymd(d.games[0].on)}부터` : '아직 승부 없음'}</p></div><div class="stage" style="--h:0">${fig(me(), beer ? 'drink' : 'base', 300, 156, '', 0)}</div></header>`,
+    return tabbed(`<header class="top">${brand()}<div class="arc" style="top:calc(var(--u) * 116);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:26px 24px 38px"><h1>통계</h1><p>${d.games.length ? `${ymd(d.games[0].on)}부터` : '아직 승부 없음'}</p></div><div class="stage" style="--h:0">${fig(me(), beer ? 'drink' : 'base', 300, 156, '', 0)}</div></header>`,
       `<div class="parts j">${chip('pool', '당구', `${d.games.length}판`)}${chip('beer', '맥주', `${d.rounds}라운드`)}</div>${beer
         ? `${sums()}${table('맥주 빨리 먹기', '', '', d.byBeer, d.beer)}`
         : `${table('승점', '1등 3점, 2등 1점, 3등 0점', '승점', d.byPoint, d.pool, (id) => `${d.point(id)}점`)}${track()}<div class="duo">${top(1, '게임비를 가장 많이 낸 사람')}${top(2, '2차를 가장 많이 산 사람')}</div>`}`);
@@ -178,13 +186,15 @@ ${admin() ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
   const POSES = [['base', '기본'], ['win', '1등'], ['even', '2등'], ['lose', '꼴등'], ['drink', '맥주']];
   function guide() {
     const g = s.st.guide, m = M(s.guide.id), p = s.guide.pose, [b, d, k] = all();
-    const chips = `<div class="four names j"><button data-who="0" aria-pressed="${!m}">모두</button>${all().map((o) => `<button data-who="${o.id}" aria-pressed="${o === m}">${face(o, .72)}${esc(o.nick)}</button>`).join('')}</div>`;
-    const head = (h, t, figs) => `<header class="top">${brand()}<div class="big c"><h1>${esc(h)}</h1><p>${esc(t)}</p></div>${stage(200, figs, 128)}</header>`;
+    const chips = `<div class="four names j"><button data-who="0" aria-pressed="${!m}">${esc(g.tab)}</button>${all().map((o) => `<button data-who="${o.id}" aria-pressed="${o === m}">${face(o, .72)}${esc(o.nick)}</button>`).join('')}</div>`;
+    const head = (h, t, figs) => `<header class="top">${brand()}<div class="big c"><h1>${esc(h)}</h1><p>${esc(t)}</p></div>${stage(200, figs, 138)}</header>`;
     // 처음에는 셋이 함께, 이름을 누르면 그 한 명만 나온다.
     if (!m) return tabbed(head(g.tab, '셋이 모이면 빵둥가리', fig(b, 'base', 66, 170, esc(b.nick)) + fig(k, 'base', 272, 226, esc(k.nick)) + fig(d, 'base', 168, 168, esc(d.nick))),
-      `${chips}<section class="born"><h2>${esc(g.bornTitle)}</h2><div class="j">${all().map((o) => `<span>${esc(o.nick.slice(0, -1))}<span class="acc">${esc(o.nick.slice(-1))}</span></span>`).join('')}</div><p>${esc(g.born)}</p></section><div style="margin-top:12px">${all().map((o) => `<button class="row" data-who="${o.id}" style="min-height:62px"><span>${face(o)}<span><span class="j" style="display:block;font-size:18px;line-height:23px">${esc(o.nick)}</span><span class="soft" style="display:block;font-size:14px;line-height:20px">${esc(g.who[o.id].tag)}</span></span></span><span class="soft">${ico(RIGHT, 18)}</span></button>`).join('')}</div>`);
+      `${chips}<section class="born"><h2>${esc(g.bornTitle)}</h2><div class="j">${all().map((o) => `<span>${esc(o.nick.slice(0, -1))}<span class="acc">${esc(o.nick.slice(-1))}</span></span>`).join('')}</div><p>${esc(g.born)}</p></section><section class="logo"><img src="./icons/icon-192.png" alt="빵둥가리 당구장 앱 아이콘" width="84" height="84"><div class="j"><b>빵둥가리</b><span>당구장</span></div></section><div style="margin-top:12px">${all().map((o) => `<button class="row" data-who="${o.id}" style="min-height:62px"><span>${face(o)}<span><span class="j" style="display:block;font-size:18px;line-height:23px">${esc(o.nick)}</span><span class="soft" style="display:block;font-size:14px;line-height:20px">${esc(g.who[o.id].tag)}</span></span></span><span class="soft">${ico(RIGHT, 18)}</span></button>`).join('')}</div>`);
+    const pool = s.d.pool[m.id], won = s.d.games.filter((x) => x.rank[0] === m.id).at(-1), fact = (t, n, u) => `<div class="count"><span>${t}</span><div class="j">${n}<small>${u}</small></div></div>`;
+    const more = `<button class="last crown" data-cheer="${m.id}"><img src="${art(m, 'head-win')}" alt=""><span class="j">${esc(m.nick)} 1등!</span><small>${won ? `${md(won.on)} 발표 다시 보기` : '1등 하면 나오는 화면 보기'}</small>${ico(RIGHT, 18)}</button><div class="sec"><h2>지금까지 기록</h2></div><div class="three facts">${fact('다마 수', s.d.now[m.id], '개')}${fact('승점', s.d.point(m.id), '점')}${fact('당구 1등', pool[0], '번')}${fact('게임비', pool[1], '번')}${fact('2차', pool[2], '번')}${fact('맥주 1등', s.d.beer[m.id][0], '번')}</div>`;
     return tabbed(head(m.nick, g.who[m.id].tag, fig(m, POSES[p][0], 195, POSES[p][0] === 'win' ? 212 : 238, `${esc(m.nick)} ${POSES[p][1]}`)),
-      `${chips}<p class="story">${esc(g.who[m.id].story)}</p><div class="poses">${POSES.map(([q, t], i) => `<button data-pose="${i}" aria-pressed="${i === p}"><img src="${art(m, q)}" alt="">${t}</button>`).join('')}</div><p class="pose">${esc(g.poses[p])}</p>`);
+      `${chips}<p class="story">${esc(g.who[m.id].story)}</p><div class="poses">${POSES.map(([q, t], i) => `<button data-pose="${i}" aria-pressed="${i === p}"><img src="${art(m, q)}" alt="">${t}</button>`).join('')}</div><p class="pose">${esc(g.poses[p])}</p>${more}`);
   }
 
   // 설정과 룰
@@ -197,11 +207,11 @@ ${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" d
   }
   function rules() {
     const r = s.st.rules, [a, b, c] = all(), row = (m, pose, h, p) => `<div class="rule"><img src="${art(m, pose)}" alt=""><div><h2>${h}</h2><p>${p}</p></div></div>`;
-    return page(`<header class="top">${back()}<div style="padding-bottom:20px">${ttl('우리 룰', '이대로 저절로 계산돼요')}</div></header>`,
+    return still(`<header class="top">${back()}<div style="padding-bottom:20px">${ttl('우리 룰', '이대로 저절로 계산돼요')}</div></header>`,
       `${row(c, 'win', `1등은 다음 당구부터 +${r.win}개`, `이긴 만큼 어려워져요. 가장 많이는 ${r.hi}개까지예요`)}${row(a, 'even', '2등은 게임비', '테이블 값을 내요. 다마 수는 그대로예요')}${row(b, 'lose', `꼴등은 −${r.win}개, 그리고 2차`, `다음엔 쉬워지지만 2차를 사요. 가장 적게는 ${r.lo}개까지예요`)}${row(a, 'drink', '맥주는 그 판에만', `가장 빨리 비우면 바로 −${r.beer}개, 꼴등은 +${r.beer}개. 다음 당구에는 이어지지 않아요`)}<div class="nt" style="padding:16px 0"><p style="font-size:14px">처음 시작한 다마 수</p><p class="j" style="font-size:19px;line-height:27px;color:var(--ink)">${all().map((m) => `${esc(m.nick)} ${m.base}개`).join(', ')}</p><p style="font-size:15px">1개는 10점이에요</p></div>`);
   }
 
-  const ask = () => (s.ask ? `<div class="dim" data-do="no"><section class="pop ask" role="alertdialog" aria-label="${esc(s.ask.title)}" data-stay><h1>${esc(s.ask.title)}</h1><p>${esc(s.ask.text)}</p><button class="btn" data-do="yes"${s.busy ? ' disabled' : ''}>${esc(s.ask.yes)}</button><button class="btn sky" data-do="no">그만두기</button></section></div>` : '');
+  const ask = () => (s.ask ? `<div class="dim" data-do="no"><section class="pop ask" role="alertdialog" aria-label="${esc(s.ask.title)}" data-stay>${s.ask.who ? `<img class="bye" src="${art(s.ask.who, 'lose')}" alt="">` : ''}<h1>${esc(s.ask.title)}</h1><p>${esc(s.ask.text)}</p><button class="btn" data-do="yes"${s.busy ? ' disabled' : ''}>${esc(s.ask.yes)}</button><button class="btn sky" data-do="no">${esc(s.ask.no ?? '그만두기')}</button></section></div>` : '');
 
   // 로그인. 별명은 초대 링크로 들어온 사람에게만 서버가 알려준다.
   const step3 = (h, p) => `<li><b>${h}</b><span>${p}</span></li>`;
