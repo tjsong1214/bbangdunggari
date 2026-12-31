@@ -75,7 +75,7 @@ async function state(_: Body, user: User) {
   const [members, set, games, duels] = await Promise.all([
     db.from("bbd_members").select("id, nick, art, base").order("id").then(ok),
     db.from("bbd_settings").select("win, beer, lo, hi, guide").single().then(ok),
-    db.from("bbd_games").select("id, played_on, seq, venue, bar, first, second, third, bbd_beers(round, first, second, third, cans), bbd_photos(id, path, created_at)").order("played_on").order("seq").then(ok),
+    db.from("bbd_games").select("id, played_on, seq, venue, bar, first, second, third, made_by, bbd_beers(round, first, second, third, cans), bbd_photos(id, path, created_at, made_by)").order("played_on").order("seq").then(ok),
     db.from("bbd_duels").select("id, play_on, from_id, venue, say, bbd_replies(member_id, yes)").order("play_on").then(ok),
   ]);
   const paths = games.flatMap((g) => g.bbd_photos.map((p) => p.path)), urls = new Map<string, string>();
@@ -84,39 +84,48 @@ async function state(_: Body, user: User) {
   return {
     today: today(), me: { id: user.id, admin: user.admin }, members, rules, guide,
     games: games.map((g) => ({
-      id: g.id, on: g.played_on, seq: g.seq, venue: g.venue, bar: g.bar, rank: [g.first, g.second, g.third],
+      id: g.id, on: g.played_on, seq: g.seq, by: g.made_by, venue: g.venue, bar: g.bar, rank: [g.first, g.second, g.third],
       beers: g.bbd_beers.sort((a, b) => a.round - b.round).map((b) => ({ rank: [b.first, b.second, b.third], cans: b.cans })),
-      photos: g.bbd_photos.filter((p) => urls.has(p.path)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map((p) => ({ id: p.id, url: urls.get(p.path) })),
+      photos: g.bbd_photos.filter((p) => urls.has(p.path)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map((p) => ({ id: p.id, by: p.made_by, url: urls.get(p.path) })),
     })),
     duels: duels.map((d) => ({ id: d.id, on: d.play_on, from: d.from_id, venue: d.venue, say: d.say, replies: Object.fromEntries(d.bbd_replies.map((r) => [r.member_id, r.yes])) })),
   };
 }
 const after = async (user: User, more = {}) => ({ ...more, state: await state({}, user) });
 const admin = (user: User) => { if (!user.admin) throw new Fail(403, "admin"); };
+/** 올린 사람과 관리자만 지울 수 있다. */
+const owner = async (table: "bbd_games" | "bbd_photos", id: string, user: User) => {
+  const r = await db.from(table).select("made_by").eq("id", id).maybeSingle();
+  if (r.error) throw new Fail(500, "server");
+  if (!r.data) throw new Fail(409, "gone");
+  if (!user.admin && r.data.made_by !== user.id) throw new Fail(403, "owner");
+};
+
+// 기록하기와 사진 올리기는 셋 모두 할 수 있다.
 
 async function game_save(b: Body, user: User) {
-  admin(user);
   const g = b.game as Body;
   if (!g || typeof g !== "object" || !Array.isArray(g.beers) || g.beers.length > 20) throw bad();
   const on = date(g.on);
   if (on > today()) throw new Fail(400, "future");
   if (on < "2020-01-01") throw bad();
-  const r = await db.rpc("bbd_save_game", {
+  const r = await db.rpc("bbd_put_game", {
     p_id: g.id == null ? null : uuid(g.id), p_on: on, p_venue: text(g.venue), p_bar: text(g.bar), p_rank: rank(g.rank),
     p_beers: g.beers.map((x: Body) => ({ rank: rank(x?.rank), cans: whole(x?.cans, 1, 9) })),
+    p_by: user.id, p_all: user.admin, p_again: b.again === true,
   });
-  if (r.error) { if (r.error.message === "gone") throw new Fail(409, "gone"); console.error(r.error); throw new Fail(500, "server"); }
+  if (r.error) { if (["gone", "twin"].includes(r.error.message)) throw new Fail(409, r.error.message); if (r.error.message === "owner") throw new Fail(403, "owner"); console.error(r.error); throw new Fail(500, "server"); }
   return await after(user, { id: r.data });
 }
 async function game_delete(b: Body, user: User) {
-  admin(user);
-  const id = uuid(b.id), photos = ok(await db.from("bbd_photos").select("path").eq("game_id", id));
+  const id = uuid(b.id);
+  await owner("bbd_games", id, user);
+  const photos = ok(await db.from("bbd_photos").select("path").eq("game_id", id));
   if (!ok(await db.from("bbd_games").delete().eq("id", id).select("id")).length) throw new Fail(409, "gone");
   if (photos.length) await db.storage.from("bbd").remove(photos.map((p) => p.path));
   return await after(user);
 }
 async function photo_add(b: Body, user: User) {
-  admin(user);
   const id = uuid(b.game_id);
   if (typeof b.data !== "string" || b.data.length > 4000000) throw new Fail(400, "photo");
   let bytes: Uint8Array;
@@ -129,12 +138,13 @@ async function photo_add(b: Body, user: User) {
   const path = `${id}/${crypto.randomUUID()}.jpg`;
   const up = await db.storage.from("bbd").upload(path, bytes, { contentType: "image/jpeg" });
   if (up.error) { console.error(up.error); throw new Fail(500, "server"); }
-  ok(await db.from("bbd_photos").insert({ game_id: id, path }).select("id").single());
+  ok(await db.from("bbd_photos").insert({ game_id: id, path, made_by: user.id }).select("id").single());
   return await after(user);
 }
 async function photo_delete(b: Body, user: User) {
-  admin(user);
-  const gone = ok(await db.from("bbd_photos").delete().eq("id", uuid(b.id)).select("path"));
+  const id = uuid(b.id);
+  await owner("bbd_photos", id, user);
+  const gone = ok(await db.from("bbd_photos").delete().eq("id", id).select("path"));
   if (gone.length) await db.storage.from("bbd").remove(gone.map((p) => p.path));
   return await after(user);
 }

@@ -18,7 +18,7 @@ const s = { token: store.get('token'), invite: invited || store.get('invite'), s
 const tellApp = () => phone?.setToken(s.token || '');
 const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 
-const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 게임에 9장까지예요', gone: '이미 지워진 기록이에요' };
+const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', owner: '올린 사람만 고치거나 지울 수 있어요', twin: '그날 기록이 이미 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 게임에 9장까지예요', gone: '이미 지워진 기록이에요' };
 const say = (e) => SAY[e.message] || '잠시 문제가 생겼어요. 다시 해주세요';
 async function api(action, data = {}, url = API) {
   let r;
@@ -82,11 +82,11 @@ async function load() {
 }
 function logout() { for (const k of ['token', 'state', 'draft', 'push']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
 /** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
-async function write(action, data, then) {
+async function write(action, data, then, fail) {
   if (s.busy) return;
   s.busy = true; s.msg = ''; turn++; render();
   try { const r = await api(action, data); turn++; use(r.state); s.offline = false; s.busy = false; s.ask = null; then?.(r); }
-  catch (e) { s.busy = false; s.ask = null; if (e.message === 'device') return logout(); s.msg = say(e); }
+  catch (e) { s.busy = false; s.ask = null; if (e.message === 'device') return logout(); if (fail?.(e)) return; s.msg = say(e); }
   render();
 }
 async function loadNames() {
@@ -142,7 +142,7 @@ const DO = {
   again() { if (s.page.name === 'beer') s.page.rank = []; else setDraft({ ...s.draft, rank: [] }); render(); },
   beer() { open('beer', { rank: [], cans: 1 }); },
   addbeer() { setDraft({ ...s.draft, beers: [...s.draft.beers, { rank: s.page.rank, cans: s.page.cans }] }); back(); },
-  save() { const w = s.draft; write('game_save', { game: w }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; s.fx = party; } }); },
+  save(again = false) { const w = s.draft; write('game_save', { game: w, again: again === true }, (r) => { setDraft(null); if (w.id) leave(); else { s.page = { name: 'result', id: r.id }; s.fx = party; } }, (e) => e.message === 'twin' && (load(), ask('그날 기록이 이미 있어요', '다른 친구가 먼저 올렸을 수 있어요. 한 게임 더 친 거라면 저장해 주세요', '한 게임 더 저장하기', () => DO.save(true)), true)); },
   remove() { const g = game(); ask('이 기록을 지울까요?', '사진까지 함께 지워지고 되돌릴 수 없어요', '지우기', () => write('game_delete', { id: g.id }, () => { if (s.draft?.id === g.id) setDraft(null); home(); s.tab = 'log'; })); },
   unphoto() { const p = game().photos[Math.min(s.page.i, game().photos.length - 1)]; ask('이 사진을 지울까요?', '되돌릴 수 없어요', '지우기', () => write('photo_delete', { id: p.id }, () => { if (!game().photos.length) leave(); })); },
   duel() { open('duel', { on: s.cal && s.cal.day > s.st.today ? s.cal.day : nextSat(), venue: s.d.games.filter((g) => g.venue).at(-1)?.venue ?? '', say: 0 }); },
