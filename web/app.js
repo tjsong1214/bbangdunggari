@@ -18,7 +18,7 @@ const s = { token: store.get('token'), invite: invited || store.get('invite'), s
 const tellApp = () => phone?.setToken(s.token || '');
 const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 
-const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 판에 9장까지예요', gone: '이미 지워진 기록이에요' };
+const SAY = { offline: '인터넷 연결을 확인해 주세요', invite: '초대 링크가 바뀌었어요. 새 링크를 받아주세요', pin: '비밀번호가 달라요. 다시 눌러주세요', wait: '여러 번 틀려서 잠시 막혔어요. 15분 뒤에 다시 해주세요', taken: '이미 다른 휴대폰에 등록된 이름이에요. 관리자에게 말해주세요', pin_not_set: '아직 비밀번호가 준비되지 않았어요', admin: '관리자만 할 수 있어요', future: '아직 오지 않은 날이에요', past: '내일부터 고를 수 있어요', exists: '그날은 이미 결투 신청이 있어요', photo: '이 사진은 열 수 없어요. 다른 사진을 골라주세요', many: '사진은 한 게임에 9장까지예요', gone: '이미 지워진 기록이에요' };
 const say = (e) => SAY[e.message] || '잠시 문제가 생겼어요. 다시 해주세요';
 async function api(action, data = {}, url = API) {
   let r;
@@ -163,6 +163,8 @@ const DO = {
 app.addEventListener('click', (e) => {
   // 홈과 빵둥갈의 캐릭터를 톡 건드리면 반긴다
   if (e.target.matches('.tabbed .stage img')) return move(e.target, 'joy');
+  // 시상대에서는 순위에 어울리게 움직인다. 2등, 꼴등, 1등 순서로 놓여 있다.
+  if (e.target.matches('.podium .stage img')) return move(e.target, ['nod', 'slump', 'joy'][[...app.querySelectorAll('.podium .stage img')].indexOf(e.target)]);
   const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
