@@ -159,8 +159,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setToken(String token) {
             String next = token != null && token.matches("[0-9a-f]{64}") ? token : "";
-            if (!next.equals(News.prefs(MainActivity.this).getString("token", ""))) News.prefs(MainActivity.this).edit().putString("token", next).remove("after").apply();
+            if (!next.equals(News.prefs(MainActivity.this).getString("token", ""))) News.prefs(MainActivity.this).edit().putString("token", next).remove("after").commit(); // 바로 닫아도 남도록 다 적을 때까지 기다린다
             runOnUiThread(() -> ready(!next.isEmpty()));
+        }
+
+        /** 화면 쪽 저장이 사라졌을 때 로그인을 되살릴 값 */
+        @JavascriptInterface
+        public String token() {
+            return News.prefs(MainActivity.this).getString("token", "");
         }
 
         /** 종료할지 묻는 창에서 종료를 눌렀을 때 */

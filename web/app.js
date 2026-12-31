@@ -15,6 +15,8 @@ const PUSH = API + '-push';
 const phone = window.BbdApp; // 안드로이드 앱 안에서 열렸을 때만 있다
 const androidBrowser = /Android/.test(navigator.userAgent) && !phone;
 const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, stat: 'pool', want: location.hash.match(/^#d=([0-9a-f-]{36})$/)?.[1], latest: 0, updating: '', inApp: !!phone, android: androidBrowser, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
+// 로그인하자마자 앱을 닫으면 화면 쪽 저장이 사라질 수 있다. 그때는 앱이 따로 적어 둔 것으로 되살린다.
+if (!s.token && phone?.token) { const kept = phone.token(); if (/^[0-9a-f]{64}$/.test(kept)) { s.token = kept; store.set('token', kept); } }
 const tellApp = () => phone?.setToken(s.token || '');
 const iosBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 
