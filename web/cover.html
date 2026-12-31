@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><title>표지</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=block" rel="stylesheet">
+<style>
+html,body{margin:0}body{position:relative;width:1600px;height:840px;overflow:hidden;background:#DCEBFA;font-family:Jua,'Noto Sans CJK KR',sans-serif}
+svg.bg{position:absolute;inset:0}img{position:absolute}
+h1{position:absolute;left:112px;top:206px;margin:0;font-weight:400;font-size:168px;line-height:182px;letter-spacing:-2px;color:#2F3F5C}h1 span{display:block;color:#B33C5E}
+</style>
+<svg class="bg" viewBox="0 0 1600 840" width="1600" height="840">
+<circle cx="1108" cy="430" r="372" fill="#EEF5FD"/>
+<path d="M0 716Q800 610 1600 716V840H0Z" fill="#F9BFCE"/><path d="M0 742Q800 636 1600 742V840H0Z" fill="#FBD0DB"/>
+<g fill="none" stroke-linecap="round" stroke-width="13"><path d="M735 150l16 9" stroke="#F2B632"/><path d="M672 96l-7 17" stroke="#F0735A"/><path d="M1508 214l17-9" stroke="#35AE8D"/><path d="M1452 92l6 18" stroke="#4F8FC9"/><path d="M840 70l17 7" stroke="#35AE8D"/><path d="M1318 52l16-10" stroke="#F0735A"/><path d="M1540 372l5 18" stroke="#F2B632"/><path d="M96 128l16-9" stroke="#4F8FC9"/><path d="M250 92l5 18" stroke="#F0735A"/><path d="M470 118l17-6" stroke="#35AE8D"/></g>
+<g id="balls"></g></svg>
+<h1>빵둥가리<span>당구장</span></h1>
+<img src="./art/b-base.svg" style="left:662px;top:324px;width:404px"><img src="./art/g-base.svg" style="left:1002px;top:176px;width:556px"><img src="./art/d-base.svg" style="left:885px;top:346px;width:396px">
+<script>
+const b=[[172,688,'#F2B632','1'],[286,680,'#4F8FC9','2'],[400,673,'#F0735A','3']];
+document.getElementById('balls').innerHTML=b.map(([x,y,c,n])=>`<ellipse cx="${x}" cy="${y+48}" rx="40" ry="7" fill="#E79CB1" opacity=".7"/><circle cx="${x}" cy="${y}" r="48" fill="${c}"/><circle cx="${x}" cy="${y}" r="27" fill="#fff"/><path d="M${x-36} ${y-13}A38 38 0 0 1 ${x-14} ${y-35}" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" opacity=".85"/><text x="${x}" y="${y+13}" text-anchor="middle" font-size="37" fill="#2F3F5C" font-family="Jua,Noto Sans CJK KR">${n}</text>`).join('');
+</script></html>
