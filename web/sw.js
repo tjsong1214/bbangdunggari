@@ -1,6 +1,6 @@
 // 인터넷이 없어도 앱이 열리게 화면 파일을 휴대폰에 둔다. 기록은 여기서 다루지 않는다.
 const BOX = 'bbd-1', FONT = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
-const FIRST = ['./', './manifest.webmanifest', './icons/icon-192.png', ...['b', 'd', 'g'].flatMap((c) => ['head', 'base', 'win', 'lose', 'drink', 'even', 'head-win', 'head-lose'].map((m) => `./art/${c}-${m}.svg`))];
+const FIRST = ['./', './manifest.webmanifest', './icons/icon-192.png', ...['b', 'd', 'g'].flatMap((c) => ['head', 'base', 'win', 'lose', 'drink', 'even', 'head-win', 'head-lose', 'cheer'].map((m) => `./art/${c}-${m}.svg`))];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(BOX).then((c) => c.addAll(FIRST))); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('bbd-') && k !== BOX) await caches.delete(k);

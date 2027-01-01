@@ -1,6 +1,7 @@
 import { derive, iso, parse } from './calc.js';
 import { confetti, move } from './motion.js';
 import { TAB_IDS, makeViews } from './views.js';
+import { splash } from './splash.js';
 
 const API = 'https://tvipnuqykhlqhzkijhfo.supabase.co/functions/v1/bbd';
 const app = document.getElementById('app');
@@ -51,7 +52,7 @@ const $ = (q) => app.querySelector(q);
 /** 방금 순위가 정해진 사람만 움직인다. */
 const seatFx = (before, now, names) => { s.fx = () => now.forEach((id, k) => { if (!before.includes(id)) move($(`[data-seat="${id}"] img`), names[k], k && before.length ? (k - before.length) * 180 : 0); }); };
 /** 셋이 차례로 인사한다. 앱을 열었을 때 한 번만 한다. */
-const hello = () => { if (s.want || s.greeted || !s.st || s.page || s.tab !== 'home' || document.hidden) return; s.greeted = true; s.quiet = performance.now() + 950; app.querySelectorAll('.top .stage img').forEach((el, i) => move(el, 'hello', 80 + i * 110)); };
+const hello = () => { if (s.splash || s.want || s.greeted || !s.st || s.page || s.tab !== 'home' || document.hidden) return; s.greeted = true; s.quiet = performance.now() + 950; app.querySelectorAll('.top .stage img').forEach((el, i) => move(el, 'hello', 80 + i * 110)); };
 const setDraft = (w) => { s.draft = w; store.set('draft', w && JSON.stringify(w)); };
 
 // 뒤로 가기 버튼으로 앞 화면에 돌아가게 한다.
@@ -228,7 +229,7 @@ app.addEventListener('touchend', (e) => {
   const next = TAB_IDS[TAB_IDS.indexOf(s.tab) - Math.sign(dx)]; if (next) app.querySelector(`[data-tab="${next}"]`).click();
 });
 
-const idle = () => s.token && !s.done && !s.busy && !document.hidden && !s.edit && !s.ask && !(s.page && ['record', 'beer', 'duel'].includes(s.page.name));
+const idle = () => s.token && !s.splash && !s.done && !s.busy && !document.hidden && !s.edit && !s.ask && !(s.page && ['record', 'beer', 'duel'].includes(s.page.name));
 const refresh = () => { if (idle()) load(); };
 document.addEventListener('visibilitychange', refresh); addEventListener('online', refresh); addEventListener('offline', () => { if (s.st) { s.offline = true; if (idle()) render(); } }); setInterval(refresh, 120000);
 addEventListener('hashchange', () => { if (!s.token) location.reload(); });
@@ -242,9 +243,10 @@ document.addEventListener('visibilitychange', checkVersion); setInterval(checkVe
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.duel) window.bbdDuel(e.data.duel); });
 pushState();
 // 안드로이드 앱이 부르는 것들
-window.bbdDuel = (id) => { if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id }); } else { s.want = id; load(); } };
+window.bbdDuel = (id) => { s.splash?.(); if (!s.token || s.done || (s.page && ['record', 'beer'].includes(s.page.name))) return; if (s.st?.duels.some((d) => d.id === id)) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id }); } else { s.want = id; load(); } };
 /** 휴대폰의 뒤로 가기 버튼. 창과 안쪽 화면은 한 단계씩 닫고, 다른 탭이면 홈으로, 홈이면 종료할지 묻는다. 처리했으면 true. */
 window.bbdBack = () => {
+  if (s.splash) { s.splash(); return true; }
   if (!s.token || s.done || !s.st) { if (s.who && !s.done) { DO.rename(); return true; } return false; }
   if (s.ask) DO.no(); else if (s.cal) DO.shut(); else if (s.page) back();
   else if (s.tab !== 'home') $('[data-tab="home"]').click();
@@ -263,5 +265,13 @@ const saved = s.token && store.json('state');
 if (saved) { saved.today = iso(Date.now() + 9 * 3600000); s.st = saved; s.d = derive(saved); }
 render();
 tellApp();
+/** 앱을 새로 열 때마다 여는 화면을 차례로 하나씩 보여준다. 알림을 눌러 들어왔거나 새 버전으로 다시 읽을 때는 건너뛴다. */
+function opening() {
+  if (!s.token || !s.st || s.want || performance.getEntriesByType('navigation')[0]?.type === 'reload') return;
+  const n = +store.get('splash') || 0;
+  s.splash = splash(s.st.guide.splash ?? 'open', n, () => { s.splash = null; hello(); setTimeout(cheer, 1000); checkVersion(); });
+  if (s.splash) store.set('splash', (n + 1) % 12); // 세 가지와 네 가지 모두 순서가 끊기지 않는 수
+}
+opening();
 if (s.token) { hello(); load().then(hello); pushKeep(); } else loadNames();
 checkVersion();
