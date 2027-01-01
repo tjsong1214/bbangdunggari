@@ -1,5 +1,5 @@
 import { derive, iso, parse } from './calc.js';
-import { confetti, move } from './motion.js';
+import { confetti, move, race } from './motion.js';
 import { TAB_IDS, makeViews } from './views.js';
 import { splash } from './splash.js';
 
@@ -12,7 +12,7 @@ const store = { // 남런과 주소가 같아서 이름 앞에 bbd를 붙여 구
 };
 const invited = new URLSearchParams(location.hash.slice(1)).get('i');
 if (invited) store.set('invite', invited);
-const PUSH = API + '-push';
+const PUSH = API + '-push', ADMIN = API + '-admin';
 const phone = window.BbdApp; // 안드로이드 앱 안에서 열렸을 때만 있다
 const androidBrowser = /Android/.test(navigator.userAgent) && !phone;
 const s = { token: store.get('token'), invite: invited || store.get('invite'), st: null, d: null, tab: 'home', page: null, cal: null, ask: null, draft: store.json('draft'), edit: null, guide: { id: null, pose: 0 }, stat: 'pool', want: location.hash.match(/^#d=([0-9a-f-]{36})$/)?.[1], latest: 0, updating: '', inApp: !!phone, android: androidBrowser, offline: false, busy: false, msg: '', names: null, who: null, pin: '', done: false };
@@ -91,7 +91,7 @@ async function load() {
   }
   render();
 }
-function logout() { for (const k of ['token', 'state', 'draft', 'push', 'seen']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
+function logout() { for (const k of ['token', 'state', 'draft', 'push', 'seen', 'kind']) store.set(k, null); Object.assign(s, { token: null, st: null, d: null, page: null, cal: null, ask: null, draft: null, edit: null, trail: [], tab: 'home', who: null, pin: '', msg: '' }); tellApp(); return loadNames(); }
 /** 서버에 적고 새 기록을 받아 화면에 반영한다. 실패하면 쓰던 내용을 그대로 둔다. */
 async function write(action, data, then, fail) {
   if (s.busy) return;
@@ -114,7 +114,7 @@ function dots() {
 }
 async function login() {
   s.busy = true; s.msg = '확인하고 있어요'; dots();
-  try { const { token } = await api('login', { invite: s.invite, member_id: s.who.id, pin: s.pin }); s.token = token; store.set('token', token); tellApp(); s.done = true; s.msg = ''; load(); } catch (e) { s.msg = say(e); }
+  try { const { token } = await api('login', { invite: s.invite, member_id: s.who.id, pin: s.pin }); s.token = token; store.set('token', token); tellApp(); s.done = true; s.msg = ''; load(); tellKind(); } catch (e) { s.msg = say(e); }
   s.pin = ''; s.busy = false; if (s.done || !app.querySelector('.dots')) render(); else dots();
 }
 
@@ -143,6 +143,18 @@ const game = () => s.d.games.find((g) => g.id === s.page.id);
 /** 1등 발표 */
 const party = () => { move($('.stage img'), 'land'); confetti($('.top')); app.querySelectorAll('.count b').forEach((el, i) => move(el, 'tick', 1300 + i * 160)); };
 
+/** 관리자 화면의 내용은 열 때마다 새로 받고 휴대폰에 남기지 않는다. */
+async function seeAdmin() {
+  try { s.adm = await api('see', {}, ADMIN); s.fx = () => race(app.querySelectorAll('.race')); } catch (e) { s.msg = say(e); }
+  if (s.page?.name === 'admins') render(); else s.fx = null;
+}
+/** 이 휴대폰의 앱 버전을 관리자에게 알린다. 바뀌었을 때만 보낸다. */
+async function tellKind() {
+  const kind = phone ? 'app' : /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : 'web', version = phone?.version?.() || null, mark = `${s.token.slice(0, 8)} ${kind} ${version}`;
+  if (store.get('kind') === mark) return;
+  try { await api('mine', { kind, version }, ADMIN); store.set('kind', mark); } catch { /* 다음에 열 때 다시 보낸다 */ }
+}
+
 const DO = {
   back, done: home, retry: load, names: loadNames, start() { s.done = false; s.fx = hello; render(); }, rename() { s.who = null; s.pin = ''; s.msg = ''; render(); },
   join() { const c = app.querySelector('#invite').value.trim().match(/#i=([\w-]{8,64})$/); if (!c) { app.querySelector('.msg').textContent = '받은 링크 전체를 붙여 넣어주세요'; return; } s.invite = c[1]; store.set('invite', s.invite); loadNames(); },
@@ -159,7 +171,7 @@ const DO = {
   duel() { open('duel', { on: s.cal && s.cal.day > s.st.today ? s.cal.day : nextSat(), venue: s.d.games.filter((g) => g.venue).at(-1)?.venue ?? '', say: 0 }); },
   send() { const p = s.page; write('duel_send', { on: p.on, venue: p.venue, say: s.st.guide.says[p.say] }, (r) => { s.page = { name: 'invite', id: r.id }; s.fx = () => move($('.stage img'), 'dare', 150); tellPush('duel', r.id); }); },
   cancel() { const { id } = s.page; ask('결투 신청을 취소할까요?', '다시 신청할 수 있어요', '취소하기', () => write('duel_cancel', { id }, home)); },
-  rules() { open('rules'); }, logout() { ask('로그아웃할까요?', '다시 쓰려면 초대 링크와 비밀번호가 필요해요', '로그아웃', async () => { try { await api('logout'); } catch { s.ask = null; s.msg = '인터넷에 연결된 뒤에 로그아웃해 주세요'; return render(); } logout(); }); },
+  rules() { open('rules'); }, admin() { s.adm = null; open('admins', { by: 'week' }); seeAdmin(); }, admin2() { s.msg = ''; render(); seeAdmin(); }, logout() { ask('로그아웃할까요?', '다시 쓰려면 초대 링크와 비밀번호가 필요해요', '로그아웃', async () => { try { await api('logout'); } catch { s.ask = null; s.msg = '인터넷에 연결된 뒤에 로그아웃해 주세요'; return render(); } logout(); }); },
   keep() { const e = s.edit, base = s.st.members.some((m) => m.base !== e.base[m.id]), go = () => write('settings_save', e, () => { s.edit = null; s.msg = '저장했어요'; }); if (base || e.win !== s.st.rules.win || e.lo !== s.st.rules.lo || e.hi !== s.st.rules.hi) ask('정말 바꿀까요?', '지난 기록의 다마 수가 모두 새 숫자로 다시 계산돼요', '바꾸기', go); else go(); },
   export() { const text = JSON.stringify({ ...s.st, games: s.st.games.map((g) => ({ ...g, photos: g.photos.length })) }, null, 1), name = `빵둥가리-기록-${s.st.today}.json`; if (phone) { s.msg = phone.saveFile(name, text) ? '다운로드 폴더에 저장했어요' : '저장하지 못했어요'; return render(); } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   install() { open('install'); },
@@ -192,6 +204,7 @@ app.addEventListener('click', (e) => {
     else { s.edit ??= s.newEdit(); s.msg = ''; if (k.startsWith('base')) s.edit.base[k.slice(4)] = move(s.edit.base[k.slice(4)], [1, 60]); else s.edit[k] = move(s.edit[k], LIMIT[k]); }
     render();
   } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
+  else if (d.by) { if (d.by !== s.page.by) { s.page.by = d.by; s.fx = () => race(app.querySelectorAll('.race')); render(); } }
   else if (d.year != null) { if (d.year !== (s.year ?? '')) { s.year = d.year; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); } }
   else if (d.stat) { if (d.stat !== s.stat) { s.stat = d.stat; s.fx = () => move($('.stage img'), s.stat === 'beer' ? 'sip' : 'nod'); render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); } }
   else if (d.say) { s.page.say = +d.say; render(); }
@@ -274,5 +287,5 @@ function opening() {
   if (s.splash) store.set('splash', (n + 1) % 12); // 세 가지와 네 가지 모두 순서가 끊기지 않는 수
 }
 opening();
-if (s.token) { hello(); load().then(hello); pushKeep(); } else loadNames();
+if (s.token) { hello(); load().then(hello); pushKeep(); tellKind(); } else loadNames();
 checkVersion();

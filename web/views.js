@@ -217,7 +217,7 @@ ${mine(g) ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
     const num = (label, key, v, unit = '개') => `<div class="row"><span>${label}</span>${admin() ? step(key, v + unit) : `<span class="j" style="font-size:19px">${v}${unit}</span>`}</div>`;
     return tabbed(`<header class="top">${brand()}<div style="padding:10px 0 20px">${ttl('설정', admin() ? '숫자는 나만 바꿀 수 있어요' : '숫자는 관리자가 바꿔요')}</div></header>`,
       `<h2 style="font-size:18px;margin-bottom:10px">처음 시작한 다마 수</h2>${all().map((m) => num(`${face(m)}${esc(m.nick)}`, `base${m.id}`, e.base[m.id])).join('')}${admin() ? '<p class="nt" style="font-size:14px;line-height:21px">바꾸면 지난 기록의 다마 수도 함께 달라져요. 저장하기 전에 한 번 더 물어볼게요</p>' : ''}<div class="sec"><h2>규칙</h2></div>${num('이기고 질 때', 'win', e.win)}${num('맥주 1등과 꼴등', 'beer', e.beer)}${num('가장 적게', 'lo', e.lo)}${num('가장 많이', 'hi', e.hi)}${link('우리 룰 보기', '', 'rules')}${s.inApp || s.push === 'on' ? link('결투 알림 시험해 보기', '', 'notice') : s.push === 'off' ? link('결투 알림 켜기', '', 'pushon') : ''}${s.push === 'no' ? '<p class="nt">알림이 꺼져 있어요. 휴대폰 설정 → 알림 → 빵둥가리에서 켜주세요</p>' : ''}${s.push && !admin() ? `<p class="msg" role="status">${esc(s.msg)}</p>` : ''}
-${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" data-do="keep"${same || s.busy ? ' disabled' : ''}>저장하기</button><div class="sec"><h2>기록 보관</h2></div>${link('기록 내려받기', '', 'export')}` : ''}<div class="c" style="margin-top:14px"><button class="tb soft" data-do="logout">이 휴대폰에서 로그아웃</button></div>`);
+${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" data-do="keep"${same || s.busy ? ' disabled' : ''}>저장하기</button><div class="sec"><h2>기록 보관</h2></div>${link('기록 내려받기', '', 'export')}${link('관리자 화면', '', 'admin')}` : ''}<div class="c" style="margin-top:14px"><button class="tb soft" data-do="logout">이 휴대폰에서 로그아웃</button></div>`);
   }
   function rules() {
     const r = s.st.rules, [a, b, c] = all(), row = (m, pose, h, p) => `<div class="rule"><img src="${art(m, pose)}" alt=""><div><h2>${h}</h2><p>${p}</p></div></div>`;
@@ -240,5 +240,20 @@ ${admin() ? `<p class="msg" role="status">${esc(s.msg)}</p><button class="btn" d
     return `<div class="scroll login" data-keep="login${s.who && !s.done ? '-pin' : ''}"><header class="top"><h2 class="sign">빵둥가리 당구장</h2>${stage(255, fig(cast[0], 'base', 66, 170) + fig(cast[2], 'base', 272, 226) + fig(cast[1], 'base', 168, 168), 189)}</header><main class="sheet">${main}</main></div>`;
   }
   const wait = () => `<div class="scroll"><header class="top"><h2 class="c" style="padding-top:calc(var(--u) * 78);font-size:calc(var(--u) * 47);line-height:1.25">빵둥가리 당구장</h2></header><main class="c" style="padding:60px 24px"><p>${esc(s.msg || '기록을 불러오고 있어요')}</p>${s.msg ? '<button class="btn" style="margin-top:20px" data-do="retry">다시 불러오기</button>' : ''}</main></div>`;
-  return { login, wait, main: () => ((s.page ? { day, photo, record, beer, result, duel, invite, rules, install }[s.page.name]() : { home, log, stats, guide, settings }[s.tab]()) || wait()) + ask(), range };
+  // 관리자 화면. 관리자에게만 버튼이 보이고, 서버도 관리자에게만 내용을 준다.
+  const ago = (at) => {
+    const ms = Date.now() - Date.parse(at), k = new Date(Date.parse(at) + 9 * 36e5), on = k.toISOString().slice(0, 10), h = k.getUTCHours(), n = Math.round((Date.parse(s.st.today) - Date.parse(on)) / 864e5);
+    if (ms < 3e5) return '방금';
+    return `${n < 1 ? '오늘' : n === 1 ? '어제' : n < 7 ? `${n}일 전` : when(on).replace(/ .요일$/, '')} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
+  };
+  function admins() {
+    const top = `<header class="top">${back()}<div class="arc" style="top:calc(var(--u) * 82);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:6px 24px 38px"><h1>관리자 화면</h1><p>나만 볼 수 있어요</p></div><div class="stage" style="--h:0">${fig(me(), 'base', 300, 146)}</div></header>`;
+    if (!s.adm) return still(top, `<p class="empty" role="status">${esc(s.msg || '불러오고 있어요')}</p>${s.msg ? '<button class="btn sky" data-do="admin2">다시 불러오기</button>' : ''}`);
+    const by = s.page.by, ps = [...s.adm.people].sort((a, b) => b[by] - a[by] || (a.seen < b.seen ? 1 : -1)), max = ps[0][by], newest = Math.max(s.latest, ...ps.map((p) => p.version ?? 0));
+    const row = (p) => { const i = ps.findIndex((x) => x[by] === p[by]); return `<div class="race"><span class="j ${i || !max ? 'soft' : 'acc'}">${i + 1}</span>${face(M(p.id), 1.1, i || !max ? 'head' : 'head-win')}<div><div class="j">${nick(p.id)}</div><i data-len="${max ? p[by] / max : 0}" style="width:${max ? p[by] / max * 100 : 0}%;background:${LINE[M(p.id).art]}"></i></div><b class="j${i || !max ? '' : ' acc'}">${p[by]}번</b></div>`; };
+    const state = (p) => (p.kind === 'ios' ? ['아이폰', `알림 ${p.push ? '켜짐' : '꺼짐'}`, !p.push] : p.kind === 'app' && p.version ? [`앱 1.0.${p.version}`, p.version < newest ? '업데이트 필요' : '최신', p.version < newest] : p.kind === 'web' ? ['브라우저', '앱 아님', true] : ['', '다음 접속부터', false]);
+    const info = (p) => { if (!p.login) return `<div class="row"><span>${face(M(p.id), 1.1)}${nick(p.id)}</span><span class="soft">로그인 안 함</span></div>`; const [kind, t, hot] = state(p); return `<div class="row stat">${face(M(p.id), 1.1)}<span>${ago(p.seen)}<small>${md(iso(Date.parse(p.login) + 9 * 36e5))} 로그인${kind ? `, ${kind}` : ''}</small></span><em class="${hot ? 'hot' : ''}">${t}</em></div>`; };
+    return still(top, `<div class="parts three3 j">${[['week', '일주일'], ['month', '한 달'], ['all', '누적']].map(([k, t]) => `<button data-by="${k}" aria-pressed="${k === by}">${t}</button>`).join('')}</div>${ps.map(row).join('')}<p class="nt">${s.adm.since ? `${md(s.adm.since)}부터 세고, ` : ''}30분 안에 다시 열면 한 번이에요</p><div class="sec"><h2>마지막 접속</h2></div>${[...s.adm.people].map(info).join('')}`);
+  }
+  return { login, wait, main: () => ((s.page ? { day, photo, record, beer, result, duel, invite, rules, install, admins }[s.page.name]() : { home, log, stats, guide, settings }[s.tab]()) || wait()) + ask(), range };
 }

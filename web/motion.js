@@ -23,6 +23,17 @@ export function move(el, name, delay = 0) {
   el.style.transformOrigin = '50% 95%';
   el.animate(frames.map(([transform, offset]) => ({ transform, offset, easing: 'ease-in-out' })), { duration, delay, fill: 'backwards' });
 }
+/** 접속 횟수 경주. 모두 같은 빠르기로 달려서 1등이 마지막에 멈추고, 막대가 닿는 순간 숫자가 맞은편에서 들어온다. */
+export function race(rows) {
+  if (calm.matches) return;
+  rows.forEach((row) => {
+    const bar = row.querySelector('i'), num = row.querySelector('b'), len = +bar?.dataset.len, run = 260 + 1040 * len, delay = 120;
+    if (!bar?.animate) return;
+    bar.animate([{ width: 0 }, { width: bar.style.width }], { duration: run, delay, easing: 'cubic-bezier(.35, .1, .45, 1)', fill: 'backwards' });
+    num.animate([{ transform: 'translateX(26px) scale(.7)', opacity: 0 }, { transform: 'translateX(-5px) scale(1.12)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: delay + run - 230, easing: 'ease-out', fill: 'backwards' });
+    if (len === 1) move(row.querySelector('.head'), 'joy', delay + run - 40);
+  });
+}
 /** 1등을 발표할 때만 한 번 흩날리는 색종이 */
 export function confetti(box) {
   if (!box || calm.matches || !box.animate) return;
