@@ -22,23 +22,31 @@ export function after(count, rank, r) {
   n[rank[2]] = Math.max(r.lo, n[rank[2]] - r.win);
   return n;
 }
-export function derive(st) {
-  const ids = st.members.map((m) => m.id), r = st.rules;
-  let now = Object.fromEntries(st.members.map((m) => [m.id, m.base]));
-  const track = [now], zero = () => Object.fromEntries(ids.map((i) => [i, [0, 0, 0]]));
-  const pool = zero(), beer = zero(); let rounds = 0;
-  const games = [...st.games].sort((a, b) => (a.on === b.on ? a.seq - b.seq : a.on < b.on ? -1 : 1)).map((g) => {
-    const start = now; now = after(now, g.rank, r); track.push(now);
+/** 승부 목록의 순위와 승점, 맥주를 센다. 전체와 해마다의 통계가 같은 계산을 쓴다. */
+function tally(games, ids, step) {
+  const zero = () => Object.fromEntries(ids.map((i) => [i, [0, 0, 0]])), pool = zero(), beer = zero(); let rounds = 0;
+  for (const g of games) {
     g.rank.forEach((id, k) => pool[id][k]++);
     for (const b of g.beers) { rounds++; b.rank.forEach((id, k) => beer[id][k]++); }
-    return { ...g, start, next: now, shift: beerShift(g.beers, r.beer, ids) };
-  });
-  const point = (id) => pool[id][0] * 3 + pool[id][1], sway = (id) => (beer[id][2] - beer[id][0]) * r.beer;
+  }
+  const point = (id) => pool[id][0] * 3 + pool[id][1], sway = (id) => (beer[id][2] - beer[id][0]) * step;
   return {
-    games, now, track, pool, beer, rounds, point, sway,
+    games, pool, beer, rounds, point, sway,
     byPoint: [...ids].sort((a, b) => point(b) - point(a) || pool[b][0] - pool[a][0]),
     byBeer: [...ids].sort((a, b) => beer[b][0] - beer[a][0] || beer[a][2] - beer[b][2]),
   };
+}
+export function derive(st) {
+  const ids = st.members.map((m) => m.id), r = st.rules;
+  let now = Object.fromEntries(st.members.map((m) => [m.id, m.base]));
+  const track = [now];
+  const games = [...st.games].sort((a, b) => (a.on === b.on ? a.seq - b.seq : a.on < b.on ? -1 : 1)).map((g) => {
+    const start = now; now = after(now, g.rank, r); track.push(now);
+    return { ...g, start, next: now, shift: beerShift(g.beers, r.beer, ids) };
+  });
+  /** 그해의 통계. 다마 수 변화는 그해 첫 승부 직전부터 그린다. */
+  const year = (y) => { const own = games.filter((g) => g.on.startsWith(y)); return { ...tally(own, ids, r.beer), track: own.length ? [own[0].start, ...own.map((g) => g.next)] : [now] }; };
+  return { ...tally(games, ids, r.beer), now, track, year, years: [...new Set([st.today.slice(0, 4), ...games.map((g) => g.on.slice(0, 4))])].sort().reverse() };
 }
 /** 가장 많이 한 사람들. 같으면 함께 보여준다. */
 export function most(table, k, ids) { const n = Math.max(...ids.map((i) => table[i][k])); return n ? { n, who: ids.filter((i) => table[i][k] === n) } : null; }

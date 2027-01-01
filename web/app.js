@@ -179,7 +179,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('button, [data-stay], .dim'); if (!b || b.disabled || 'stay' in b.dataset) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
-  else if (d.tab) { s.tab = d.tab; s.cal = null; s.guide = { id: null, pose: 0 }; s.stat = 'pool'; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
+  else if (d.tab) { s.tab = d.tab; s.cal = null; s.guide = { id: null, pose: 0 }; s.stat = 'pool'; s.year = ''; s.msg = ''; s.edit = null; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); }
   else if (d.cheer) { const who = +d.cheer; open('result', { who, id: s.d.games.filter((g) => g.rank[0] === who).at(-1)?.id }); party(); }
   else if (d.game) open('day', { id: d.game }); else if (d.duel) { s.fx = () => move($('.stage img'), 'dare', 150); open('invite', { id: d.duel }); } else if (d.photo) open('photo', { id: s.page.id, i: +d.photo });
   else if (d.turn) { s.page.i += +d.turn; render(); }
@@ -192,6 +192,7 @@ app.addEventListener('click', (e) => {
     else { s.edit ??= s.newEdit(); s.msg = ''; if (k.startsWith('base')) s.edit.base[k.slice(4)] = move(s.edit.base[k.slice(4)], [1, 60]); else s.edit[k] = move(s.edit[k], LIMIT[k]); }
     render();
   } else if (d.shift) { s.page.on = iso(parse(s.page.on) + +d.shift * 864e5); render(); }
+  else if (d.year != null) { if (d.year !== (s.year ?? '')) { s.year = d.year; render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); } }
   else if (d.stat) { if (d.stat !== s.stat) { s.stat = d.stat; s.fx = () => move($('.stage img'), s.stat === 'beer' ? 'sip' : 'nod'); render(); app.querySelector('[data-keep]')?.scrollTo(0, 0); } }
   else if (d.say) { s.page.say = +d.say; render(); }
   else if (d.answer) { const { id } = s.page; write('duel_reply', { id, yes: d.answer === '1' }, () => { if (d.answer === '1') s.fx = () => move($('.stage img'), 'joy'); tellPush('reply', id); }); }

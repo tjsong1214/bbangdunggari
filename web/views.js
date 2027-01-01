@@ -57,6 +57,8 @@ ${d ? `<button class="date" data-duel="${d.id}">${face(M(d.from), 1.05)}<span><s
 ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자세히 보기"><span><span class="j">지난번 승부</span><span>${md(g.on)}${ico(RIGHT, 18)}</span></span><div class="three">${g.rank.map(cell).join('')}</div></button>` : ''}`);
   }
 
+  /** 새해 첫 승부 전에 보여주는 자리 */
+  const first = (y) => `<button class="fresh" data-do="duel"><span class="trio">${all().map((m) => face(m, 1.15)).join('')}</span><span class="j">${y}년 첫 승부를 기다리고 있어요</span><small>결투 신청하기${ico(RIGHT, 16)}</small></button>`;
   // 기록
   function log() {
     const small = (id, k) => `<span>${face(M(id), .76)}<span><span class="soft">${RANK[k]}</span> ${nick(id)}</span></span>`;
@@ -64,7 +66,7 @@ ${g ? `<button class="last" data-game="${g.id}" aria-label="지난번 승부 자
     const head = (y) => `<section><h2 class="year"><span>${y}년</span><small>${sum(y)}게임</small></h2>`;
     let year = '', month = '', list = '';
     // 해가 바뀌면 첫 승부 전에도 새해 자리를 먼저 보여준다.
-    if (s.d.games.length && !sum(now)) { list = `${head(now)}<button class="fresh" data-do="duel"><span class="trio">${all().map((m) => face(m, 1.15)).join('')}</span><span class="j">${now}년 첫 승부를 기다리고 있어요</span><small>결투 신청하기${ico(RIGHT, 16)}</small></button>`; year = now; }
+    if (s.d.games.length && !sum(now)) { list = `${head(now)}${first(now)}`; year = now; }
     for (const g of [...s.d.games].reverse()) {
       const [y, m] = g.on.split('-'), key = `${y}-${m}`;
       if (y !== year) { list += `${year ? '</section>' : ''}${head(y)}`; year = y; }
@@ -162,8 +164,8 @@ ${mine(g) ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
   // 통계: 당구와 맥주를 나눠서 보여준다.
   const KEEP = 10; // 다마 수 변화는 최근 열 판까지
   /** 한 사람씩 따로 그린다. 1개의 높이는 셋이 같아서 서로 견줄 수 있다. */
-  function track() {
-    const t = s.d.track.slice(-KEEP - 1), end = t.length - 1, X0 = 66, X1 = 268, x = (i) => (end ? X0 + i * ((X1 - X0) / end) : X1);
+  function track(past, y) {
+    const t = past.slice(-KEEP - 1), end = t.length - 1, X0 = 66, X1 = 268, x = (i) => (end ? X0 + i * ((X1 - X0) / end) : X1);
     const rows = all().map((m) => { const v = t.map((c) => c[m.id]); return { m, v, hi: Math.max(...v), lo: Math.min(...v) }; });
     const unit = Math.min(26, 104 / Math.max(1, ...rows.map((r) => r.hi - r.lo))); let at = 0;
     const g = rows.map(({ m, v, hi, lo }, k) => {
@@ -172,19 +174,26 @@ ${mine(g) ? '<div class="c" style="margin-top:22px;border-top:1px solid var(--li
       const out = `${k ? `<path d="M0 ${at}H350" stroke="#E4E9F2"/>` : ''}<image href="${art(m, 'head')}" x="2" y="${mid - 27}" width="38" height="36"/><text x="21" y="${mid + 25}" text-anchor="middle" font-size="13">${esc(m.nick)}</text><path d="M${X0} ${y(v[0])}H${X1}" stroke="#AEBBCD" stroke-width="1.500" stroke-dasharray="3 5"/><path d="M${v.map((n, i) => `${x(i).toFixed(1)} ${y(n)}`).join('L')}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>${dots}<text class="j" x="318" y="${mid + 3}" text-anchor="middle" font-size="27" fill="#2F3F5C">${v[end]}</text><text x="318" y="${mid + 22}" text-anchor="middle" font-size="14" font-weight="700" fill="${gap > 0 ? '#B33C5E' : '#5D6E88'}">${gap ? signed(gap) : '–'}</text>`;
       at += h; return out;
     }).join('');
-    return `<div class="st"><h2>다마 수 변화</h2>${s.d.games.length > KEEP ? `<span class="soft">최근 ${KEEP}게임</span>` : ''}</div><svg class="chart" role="img" aria-label="${rows.map(({ m, v }) => `${esc(m.nick)} ${v[0]}개에서 ${v[end]}개`).join(', ')}" viewBox="0 0 350 ${at}" fill="#5D6E88">${g}</svg><p class="nt">점선은 ${s.d.games.length > KEEP ? `${KEEP}게임 전` : '시작한'} 다마 수예요</p>`;
+    return `<div class="st"><h2>다마 수 변화</h2>${past.length > KEEP + 1 ? `<span class="soft">최근 ${KEEP}게임</span>` : ''}</div><svg class="chart" role="img" aria-label="${rows.map(({ m, v }) => `${esc(m.nick)} ${v[0]}개에서 ${v[end]}개`).join(', ')}" viewBox="0 0 350 ${at}" fill="#5D6E88">${g}</svg><p class="nt">점선은 ${past.length > KEEP + 1 ? `${KEEP}게임 전` : y ? `${y}년을 시작할 때의` : '시작한'} 다마 수예요</p>`;
   }
   function stats() {
-    const d = s.d, ids = all().map((m) => m.id), beer = s.stat === 'beer', step = s.st.rules.beer;
+    const y = s.d.years.includes(s.year) ? s.year : '', d = y ? s.d.year(y) : s.d, ids = all().map((m) => m.id), beer = s.stat === 'beer', step = s.st.rules.beer;
     const table = (name, cnt, last, order, by, val) => `<div class="st"><h2>${name}</h2><span class="soft">${cnt}</span></div><div class="tbl hd${last ? '' : ' no'}"><span></span><span>1등</span><span>2등</span><span>3등</span>${last ? `<span>${last}</span>` : ''}</div>${order.map((id, i) => `<div class="tbl${last ? '' : ' no'}"><span>${face(M(id))}${nick(id)}</span>${by[id].map((n) => `<span>${n}</span>`).join('')}${last ? `<span class="j${i ? '' : ' acc'}">${val(id)}</span>` : ''}</div>`).join('')}`;
     const top = (k, t) => { const o = most(d.pool, k, ids); return `<div><small>${t}</small>${o ? `${names(o.who)} ${o.n}번` : '아직 없어요'}</div>`; };
     const wide = Math.max(1, ...ids.map((id) => Math.abs(d.sway(id))));
     const sums = () => `<div class="st"><h2>다마 합계</h2></div>${[...ids].sort((a, b) => d.sway(a) - d.sway(b)).map((id) => { const n = d.sway(id); return `<div class="sum"><span>${face(M(id))}${nick(id)}</span><span class="axis"><i class="${n < 0 ? 'less' : 'more'}" style="width:${Math.abs(n) / wide * 50}%"></i></span><span class="j">${n ? signed(n) : 0}개</span></div>`; }).join('')}<p class="nt">1등 할 때마다 −${step}개, 3등 할 때마다 +${step}개를 모두 더한 수예요. 그날 게임에만 쓰고 다음 다마 수에는 이어지지 않아요</p>`;
+    // 한 해를 고르면 그해의 1등을 먼저 보여준다. 올해는 아직 바뀔 수 있어서 '지금 1위'라고 적는다.
+    const best = (y, d, beer) => {
+      const order = beer ? d.byBeer : d.byPoint, same = (a, b) => (beer ? d.beer[a][0] === d.beer[b][0] && d.beer[a][2] === d.beer[b][2] : d.point(a) === d.point(b) && d.pool[a][0] === d.pool[b][0]);
+      if (beer && !d.rounds) return '';
+      const who = order.filter((id) => same(id, order[0])), live = y === s.st.today.slice(0, 4);
+      return `<div class="best${who.length > 1 ? ' many' : ''}"><span class="trio">${who.map((id) => face(M(id), 1.15, 'head-win')).join('')}</span><span><small>${y}년 ${beer ? '맥주' : '당구'} ${live ? '지금 1위' : '1등'}</small><span class="j">${names(who)}</span></span><b class="j">${beer ? `${d.beer[who[0]][0]}번` : `${d.point(who[0])}점`}</b></div>`;
+    };
     const chip = (id, t, n) => `<button data-stat="${id}" aria-pressed="${beer === (id === 'beer')}">${t}<small>${n}</small></button>`;
-    return tabbed(`<header class="top">${brand()}<div class="arc" style="top:calc(var(--u) * 116);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:26px 24px 38px"><h1>통계</h1><p>${d.games.length ? `${ymd(d.games[0].on)}부터` : '아직 승부 없음'}</p></div><div class="stage" style="--h:0">${fig(me(), beer ? 'drink' : 'base', 300, 156, '', 0)}</div></header>`,
-      `<div class="parts j">${chip('pool', '당구', `${d.games.length}게임`)}${chip('beer', '맥주', `${d.rounds}라운드`)}</div>${beer
+    return tabbed(`<header class="top">${brand()}<div class="arc" style="top:calc(var(--u) * 116);left:calc(var(--u) * 310);width:calc(var(--u) * 260)"></div><div class="big" style="padding:26px 24px 38px"><h1>통계</h1><p>${d.games.length ? y ? `${y}년 ${d.games.length}게임` : `${ymd(d.games[0].on)}부터` : '아직 승부 없음'}</p></div><div class="stage" style="--h:0">${fig(me(), beer ? 'drink' : 'base', 300, 156, '', 0)}</div></header>`,
+      `<div class="years" role="group" aria-label="볼 해">${['', ...s.d.years].map((v) => `<button data-year="${v}" aria-pressed="${v === y}">${v ? `${v}년` : '전체'}</button>`).join('')}</div>${y && !d.games.length ? first(y) : `<div class="parts j">${chip('pool', '당구', `${d.games.length}게임`)}${chip('beer', '맥주', `${d.rounds}라운드`)}</div>${y ? best(y, d, beer) : ''}${beer && !d.rounds ? '<p class="empty">아직 맥주 기록이 없어요</p>' : beer
         ? `${sums()}${table('맥주 빨리 먹기', '', '', d.byBeer, d.beer)}`
-        : `${table('승점', '1등 3점, 2등 1점, 3등 0점', '승점', d.byPoint, d.pool, (id) => `${d.point(id)}점`)}${track()}<div class="duo">${top(1, '게임비를 가장 많이 낸 사람')}${top(2, '2차를 가장 많이 산 사람')}</div>`}`);
+        : `${table('승점', '1등 3점, 2등 1점, 3등 0점', '승점', d.byPoint, d.pool, (id) => `${d.point(id)}점`)}${track(d.track, y)}<div class="duo">${top(1, '게임비를 가장 많이 낸 사람')}${top(2, '2차를 가장 많이 산 사람')}</div>`}`}`);
   }
 
   // 빵둥갈
